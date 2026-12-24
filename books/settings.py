@@ -78,8 +78,6 @@ JENKINS_TASKS = (
 
 PROJECT_APPS = ["accounts", "catalog"]
 
-PYLINT_LOAD_PLUGIN = ["pylint_django"]
-
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -120,11 +118,8 @@ DATABASES = {
         "USER": get_env_var("DB_USER", "books_admin"),
         "PASSWORD": get_env_var("DB_PASSWORD"),
         "HOST": get_env_var("DB_HOST", "127.0.0.1"),
-        "PORT": "",
     }
 }
-
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
 # Accounts
@@ -147,16 +142,17 @@ LOGOUT_REDIRECT_URL = "login"
 # Stay logged in on the phone for half a year after the last login.
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 180
 
-
-# Internationalization
-
-LANGUAGE_CODE = "en-us"
+# Sends the links for new accounts and forgotten passwords, from the domain that Athletes uses too.
+EMAIL_BACKEND = f"django.core.mail.backends.{'console' if DEBUG else 'smtp'}.EmailBackend"
+EMAIL_HOST = "smtp.mailgun.org"
+EMAIL_PORT = 2525
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10
+EMAIL_HOST_USER = get_env_var("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = get_env_var("EMAIL_HOST_PASSWORD")
+DEFAULT_FROM_EMAIL = "Books <books@info.mkeda.me>"
 
 TIME_ZONE = "UTC"
-
-USE_I18N = True
-
-USE_TZ = True
 
 
 # Static files (CSS, JavaScript, Images)

@@ -8,7 +8,6 @@ urlpatterns = [
     path("", views.library, name="library"),
     path("scan/", views.scan, name="scan"),
     path("scan/isbn/", views.scan_isbn, name="scan_isbn"),
-    path("books/new/", views.new_book, name="new_book"),
     path("books/<int:book_id>/", views.book_detail, name="book"),
     path("books/<int:book_id>/undo/", views.undo_scan, name="undo_scan"),
     path("books/<int:book_id>/complete/", views.complete_book, name="complete_book"),

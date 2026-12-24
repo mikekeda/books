@@ -272,15 +272,8 @@ def lookup(isbn: str) -> Result:
         name = SOURCES[key][0]
         try:
             answer, record = future.result(timeout=0)
-        except (
-            requests.exceptions.RequestException,
-            TimeoutError,
-            ValueError,
-            AttributeError,
-            KeyError,
-            TypeError,
-        ) as error:
-            # The last four mean that the answer didn't have the usual structure.
+        except (OSError, ValueError, AttributeError, KeyError, TypeError) as error:
+            # Failed requests and timeouts are OSErrors. The others mean an answer without the usual structure.
             logger.warning("%s failed for %s: %r", key, isbn, error)
             if name not in unavailable:
                 unavailable.append(name)

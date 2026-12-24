@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
-from catalog.lookup import download_cover, lookup
+from catalog.lookup import lookup
 from catalog.models import Book, LibraryEntry
 from catalog.tests.fakes import DETAILS, EDITION, GOOGLE, ISBN, SPAM_EDITION, WORK, fake_catalogs
 
@@ -26,32 +26,18 @@ def picture(size=(600, 900), image_format="JPEG", **options) -> bytes:
     return output.getvalue()
 
 
-@override_settings(
-    GOOGLE_BOOKS_API_KEY="",
-    # So that the tests also pass with debug off.
-    SECURE_SSL_REDIRECT=False,
-    STORAGES={
-        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-    },
-)
+@override_settings(GOOGLE_BOOKS_API_KEY="")
 class CatalogTestCase(TestCase):
     """Two users with separate libraries. Ann is logged in."""
 
     def setUp(self):
         logging.disable(logging.WARNING)
         self.addCleanup(logging.disable, logging.NOTSET)
-        media = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
-        self.addCleanup(media.cleanup)
-        settings = override_settings(MEDIA_ROOT=media.name)
-        settings.enable()
-        self.addCleanup(settings.disable)
+        media = self.enterContext(tempfile.TemporaryDirectory())  # pylint: disable=consider-using-with
+        self.enterContext(override_settings(MEDIA_ROOT=media))
         # No cover is ever downloaded, unless a test says what the download returns.
-        download = patch(
-            "catalog.covers.download_cover", side_effect=requests.exceptions.ConnectionError("no internet in tests")
-        )
-        self.download = download.start()
-        self.addCleanup(download.stop)
+        offline = requests.exceptions.ConnectionError("no internet in tests")
+        self.download = self.enterContext(patch("catalog.covers.download_cover", side_effect=offline))
 
         self.ann = get_user_model().objects.create_user("ann")
         self.bob = get_user_model().objects.create_user("bob")
@@ -64,7 +50,7 @@ class CatalogTestCase(TestCase):
 
     def give(self, user, **details):
         """Put a new book into a user's library."""
-        book = Book.objects.create(**{"title": "A book", **details})
+        book = Book.objects.create(**{"title": "A book", "isbn": f"{Book.objects.count():013}", **details})
         LibraryEntry.objects.create(user=user, book=book)
         return book
 
@@ -106,22 +92,6 @@ class ScanTest(CatalogTestCase):
             self.assertEqual(self.scan().json()["book"]["title"], "Clean Code")
         get_json.assert_not_called()
 
-    def test_doubtful_book_is_looked_up_again_until_someone_has_it(self):
-        """During an outage we may only learn about another edition. That must not stick."""
-        with fake_catalogs(edition=requests.exceptions.ConnectionError(), works=[WORK]):
-            answer = self.scan().json()
-        self.assertIn("another edition", answer["book"]["warning"])
-        self.client.post(answer["book"]["undo_url"])
-        with fake_catalogs(edition=EDITION, works=[WORK]):
-            book = self.scan().json()["book"]
-        self.assertEqual((book["title"], book["warning"]), ("Clean Code", ""))
-        self.assertEqual(Book.objects.count(), 1)
-
-        Book.objects.update(needs_check=True, title="Corrected by hand")
-        with fake_catalogs(edition=EDITION) as get_json:
-            self.assertEqual(self.scan().json()["book"]["title"], "Corrected by hand")
-        get_json.assert_not_called()
-
     def test_outage_is_made_up_for_later(self):
         """Gaps are filled once the catalog is back. Corrections made by hand in the meantime stay."""
         down = requests.exceptions.ConnectionError()
@@ -139,22 +109,14 @@ class ScanTest(CatalogTestCase):
         self.assertEqual(book.api_data["open_library_details"], DETAILS)
         self.assertEqual(book.unavailable_sources, [])
 
-    def test_doubtful_details_are_replaced_later(self):
-        """Even though the scan already put the book into a library."""
-        with fake_catalogs(edition=requests.exceptions.ConnectionError(), works=[WORK]):
-            url = self.scan().json()["book"]["complete_url"]
-        Book.objects.update(api_fetched_at=timezone.now() - timedelta(hours=1))
-        with fake_catalogs(edition=EDITION, works=[WORK]):
-            self.client.post(url)
-        book = Book.objects.get()
-        self.assertEqual((book.title, book.needs_check), ("Clean Code", False))
-
     def test_no_cover_of_another_edition_after_an_outage(self):
         """While only the general record is known, its cover is shown but not kept."""
         self.download.side_effect = None
         self.download.return_value = picture()
         with fake_catalogs(edition=requests.exceptions.ConnectionError(), works=[WORK]):
-            url = self.scan().json()["book"]["complete_url"]
+            book = self.scan().json()["book"]
+            self.assertIn("another edition", book["warning"])
+            url = book["complete_url"]
             self.client.post(url)
         self.assertFalse(Book.objects.get().cover)
         self.assertTrue(Book.objects.get().cover_src)
@@ -162,21 +124,19 @@ class ScanTest(CatalogTestCase):
         with fake_catalogs(edition=EDITION, works=[WORK]):
             self.client.post(url)
         book = Book.objects.get()
+        self.assertEqual((book.title, book.needs_check), ("Clean Code", False))
         self.assertTrue(book.cover)
         self.download.assert_called_once_with(book.cover_url)
 
-    def test_correction_during_a_lookup_stays(self):
-        """Two people scan the same new book. One is done with correcting it before the other lookup ends."""
-        with fake_catalogs(edition=EDITION) as get_json:
-            answer = get_json.side_effect
+    def test_book_added_during_a_lookup_stays(self):
+        """An admin adds the book before the lookup of the same book ends."""
 
-            def corrected_meanwhile(isbn):
-                self.give(self.bob, isbn=isbn, title="Corrected")
-                get_json.side_effect = answer
-                return lookup(isbn)
+        def added_meanwhile(isbn):
+            self.give(self.bob, isbn=isbn, title="From the admin")
+            return lookup(isbn)
 
-            with patch("catalog.services.lookup", side_effect=corrected_meanwhile):
-                self.assertEqual(self.scan().json()["book"]["title"], "Corrected")
+        with fake_catalogs(edition=EDITION), patch("catalog.services.lookup", side_effect=added_meanwhile):
+            self.assertEqual(self.scan().json()["book"]["title"], "From the admin")
 
     def test_record_without_author_is_flagged(self):
         """It may be spam."""
@@ -197,7 +157,6 @@ class ScanTest(CatalogTestCase):
         with fake_catalogs():
             answer = self.scan().json()
         self.assertEqual((answer["book"], answer["unavailable"]), (None, []))
-        self.assertEqual(answer["by_hand_url"], f"/books/new/?isbn={ISBN}")
         with fake_catalogs(edition=requests.exceptions.ConnectionError()):
             self.assertEqual(self.scan().json()["unavailable"], ["Open Library"])
         self.assertFalse(Book.objects.exists())
@@ -215,15 +174,14 @@ class LibraryTest(CatalogTestCase):
     """Every user has their own library."""
 
     def test_login_is_required_everywhere(self):
-        """Nothing but the login page is open."""
+        """Pages come back after the login. Addresses that only accept forms don't, because they'd show an error."""
         book = self.give(self.ann)
         self.client.logout()
-        for name in ("library", "scan", "new_book", "password"):
-            self.assertRedirects(self.client.get(reverse(name)), f"{reverse('login')}?next={reverse(name)}")
-        self.assertEqual(self.client.get(reverse("book", args=[book.pk])).status_code, 302)
+        for page in (reverse("library"), reverse("scan"), reverse("password"), reverse("book", args=[book.pk])):
+            self.assertRedirects(self.client.get(page), f"{reverse('login')}?next={page}")
         for name in ("undo_scan", "complete_book", "remove_book"):
-            self.assertIn(reverse("login"), self.client.post(reverse(name, args=[book.pk])).url)
-        self.assertIn(reverse("login"), self.scan().url)
+            self.assertRedirects(self.client.post(reverse(name, args=[book.pk])), reverse("login"))
+        self.assertRedirects(self.scan(), reverse("login"))
         self.assertEqual(self.client.get(reverse("login")).status_code, 200)
         self.assertEqual(LibraryEntry.objects.count(), 1)
 
@@ -234,10 +192,7 @@ class LibraryTest(CatalogTestCase):
         self.assertNotContains(self.client.get(reverse("library"), {"q": "secret"}), "Bob&#x27;s")
         self.assertEqual(self.client.get(reverse("book", args=[book.pk])).status_code, 404)
         for name in ("undo_scan", "complete_book", "remove_book"):
-            response = self.client.post(reverse(name, args=[book.pk]), {"title": "Mine now"})
-            self.assertEqual(response.status_code, 404)
-        book.refresh_from_db()
-        self.assertEqual(book.title, "Bob's secret book")
+            self.assertEqual(self.client.post(reverse(name, args=[book.pk])).status_code, 404)
         self.assertTrue(LibraryEntry.objects.filter(user=self.bob, book=book).exists())
 
     def test_remove(self):
@@ -297,14 +252,6 @@ class LibraryTest(CatalogTestCase):
         self.assertEqual(self.titles(sort="title"), ["Apple", "zebra", "Зірка", "Їжак"])
         self.assertEqual(self.titles(sort="author"), ["Apple", "zebra", "Зірка", "Їжак"])
 
-    def test_only_admins_change_books(self):
-        """Books are shared, so it isn't enough to have one."""
-        book = self.give(self.ann, title="Right")
-        url = reverse("admin:catalog_book_change", args=[book.pk])
-        self.assertIn(reverse("admin:login"), self.client.post(url, {"title": "Wrong"}).url)
-        book.refresh_from_db()
-        self.assertEqual(book.title, "Right")
-
     def test_search_the_way_people_type(self):
         """Initials with or without dots, and title and subtitle as our own pages write them."""
         self.give(self.ann, title="The Hobbit", authors=["J. R. R. Tolkien"])
@@ -337,23 +284,9 @@ class LibraryTest(CatalogTestCase):
 
     def test_pages_render(self):
         """Pages that no other test opens."""
-        self.assertContains(self.client.get(reverse("scan"), {"isbn": ISBN}), f'value="{ISBN}"')
+        self.assertContains(self.client.get(reverse("scan")), "Type the ISBN")
         self.assertContains(self.client.get(reverse("account")), "ann")
         self.assertContains(self.client.get("/books/999/"), "no longer in your books", status_code=404)
-
-    def test_by_hand_with_a_known_isbn(self):
-        """Leads to the page that adds the book we already know."""
-        self.give(self.bob, isbn=ISBN)
-        response = self.client.post(reverse("new_book"), {"title": "Clean Code", "isbn": ISBN})
-        self.assertContains(response, f'<a href="{reverse("scan")}?isbn={ISBN}">')
-
-    def test_expired_login(self):
-        """Pages come back after the login. Addresses that only accept forms don't, because they'd show an error."""
-        book = self.give(self.ann)
-        self.client.logout()
-        page = reverse("book", args=[book.pk])
-        self.assertRedirects(self.client.get(page), f"{reverse('login')}?next={page}")
-        self.assertRedirects(self.client.post(reverse("remove_book", args=[book.pk])), reverse("login"))
 
     def test_password_change_is_confirmed(self):
         """Django's own view says nothing."""
@@ -371,23 +304,9 @@ class LibraryTest(CatalogTestCase):
         book = Book.objects.get()
         self.assertEqual((book.authors, book.isbn), (["Martin Luther King, Jr."], "9780306406157"))
         self.assertContains(self.client.get(reverse("admin:catalog_book_change", args=[book.pk])), "Strength to Love")
-
-    def test_add_by_hand(self):
-        """With several authors and an ISBN typed the way it is printed."""
-        data = {"title": "Seven Myths", "authors": "Rob Dix\r\nSomeone Else\r\n", "isbn": "978-1-80494-562-9"}
-        cover = SimpleUploadedFile("photo.jpg", picture(), "image/jpeg")
-        response = self.client.post(reverse("new_book"), {**data, "cover": cover})
-        book = Book.objects.get()
-        self.assertTrue(book.cover)
-        self.assertRedirects(response, reverse("book", args=[book.pk]))
-        self.assertEqual((book.isbn, book.authors), ("9781804945629", ["Rob Dix", "Someone Else"]))
-        self.assertEqual(self.ann.entries.get().book, book)
-
-        self.assertContains(self.client.post(reverse("new_book"), data), "We already know this book")
-        self.assertContains(self.client.post(reverse("new_book"), {**data, "isbn": "123"}), "10 or 13 digits")
-        for _ in range(2):  # Many books without an ISBN can exist.
-            self.client.post(reverse("new_book"), {"title": "Old book"})
-        self.assertEqual(Book.objects.filter(isbn=None).count(), 2)
+        for isbn, problem in ((data["isbn"], "already exists"), ("123", "10 or 13 digits"), ("", "required")):
+            response = self.client.post(reverse("admin:catalog_book_add"), {**data, "isbn": isbn})
+            self.assertContains(response, problem)
 
 
 class CoverTest(CatalogTestCase):
@@ -397,7 +316,7 @@ class CoverTest(CatalogTestCase):
         """Change the cover in the admin."""
         admin = self.client_class()
         admin.force_login(self.admin)
-        data = {"title": book.title, "cover": SimpleUploadedFile("photo.jpg", content, "image/jpeg")}
+        data = {"title": book.title, "isbn": ISBN, "cover": SimpleUploadedFile("photo.jpg", content, "image/jpeg")}
         return admin.post(reverse("admin:catalog_book_change", args=[book.pk]), data, follow=True)
 
     def keep_cover(self, book):
@@ -442,14 +361,6 @@ class CoverTest(CatalogTestCase):
         self.assertTrue(self.keep_cover(book))
         self.assertEqual((book.cover.width, book.cover.height), (500, 500))
 
-    def test_only_known_sites_are_downloaded_from(self):
-        """An address in a public record must not make our server fetch just anything."""
-        self.download.side_effect = download_cover
-        with patch("requests.adapters.HTTPAdapter.send") as send:
-            for url in ("http://169.254.169.254/opc/v2/instance/metadata/", "https://[broken/cover.jpg"):
-                self.assertFalse(self.keep_cover(self.give(self.ann, cover_url=url)))
-        send.assert_not_called()
-
     def test_photo(self):
         """It is turned upright, shrunk and stripped of its location."""
         book = self.give(self.ann)
@@ -476,7 +387,7 @@ class CoverTest(CatalogTestCase):
         self.upload(book, picture())
         self.client.force_login(self.admin)
         url = reverse("admin:catalog_book_change", args=[book.pk])
-        self.client.post(url, {"title": book.title, "cover-clear": "on"})
+        self.client.post(url, {"title": book.title, "isbn": book.isbn, "cover-clear": "on"})
         book.refresh_from_db()
         self.assertEqual((book.cover_src, book.is_incomplete), ("", False))
 

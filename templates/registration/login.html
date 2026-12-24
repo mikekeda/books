@@ -5,9 +5,10 @@
 <h1>My books</h1>
 <form method="post">
   {% csrf_token %}
-  <input type="hidden" name="next" value="{{ next }}">
   {% include "form_fields.html" %}
   <button type="submit" class="primary">Log in</button>
 </form>
+<p><a href="{% url 'forgot' %}">Forgot password?</a></p>
+<a class="button" href="{% url 'signup' %}">Create account</a>
 </div>
 {% endblock %}

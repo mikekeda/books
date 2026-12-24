@@ -18,19 +18,18 @@
   <button type="button" id="start" class="button primary">Start camera</button>
   <button type="button" id="stop" hidden>Stop camera</button>
 
-  <details id="other-ways"{% if isbn %} open{% endif %}>
+  <details id="other-ways">
     <summary>Barcode won't scan?</summary>
     <form id="typed">
       <label for="isbn">Type the ISBN</label>
       <p id="typed-error" class="errorlist" role="alert" hidden></p>
       <div class="row">
-        <input type="text" id="isbn" value="{{ isbn }}" autocomplete="off" autocapitalize="characters" placeholder="978…" required>
+        <input type="text" id="isbn" autocomplete="off" autocapitalize="characters" placeholder="978…" required>
         <button type="submit">Add</button>
       </div>
     </form>
     <input type="file" id="photo" class="visually-hidden" accept="image/*" capture="environment">
     <label class="button" for="photo">Take a photo of the barcode</label>
-    <a class="button" href="{% url 'new_book' %}">Add a book by hand</a>
   </details>
 
   <ol id="scans" aria-live="polite" aria-label="Books scanned just now"></ol>

@@ -26,8 +26,6 @@
   let lastScan = { isbn: null, seenAt: 0 };
   const rows = new Map(); // The row of each ISBN in the list of scanned books.
   const undone = new Set(); // Removed again by the user, so the camera must not add them back.
-  // Books that weren't added: {note, byHandUrl, canRetry} by ISBN. Kept while the user adds one of them by hand.
-  const problems = new Map(JSON.parse(sessionStorage.getItem("problems") || "[]"));
 
   const setStatus = (text) => {
     $("status").textContent = text;
@@ -231,6 +229,12 @@
         if (row.isConnected && !button.hidden) button.focus({ preventScroll: true });
       };
     }
+
+    // Say it next to the camera too: after a few more scans the red rows are far down the page.
+    const count = document.querySelectorAll('.scan[data-state="error"]').length;
+    const text = `${count} ${count === 1 ? "book" : "books"} not added. See the red ones in the list.`;
+    $("problems").hidden = !count;
+    if ($("problems").textContent !== text) $("problems").textContent = text;
   }
 
   // Every ISBN has one row. Scanning it again moves the row to the top.
@@ -247,31 +251,9 @@
     return row;
   }
 
-  // Remembers that a book wasn't added, or with `problem` null that this is settled, and says so next to the camera.
-  // The rows alone aren't enough: after a few more scans they are far down the page.
-  function setProblem(isbn, problem) {
-    if (problem) problems.set(isbn, problem);
-    else problems.delete(isbn);
-    sessionStorage.setItem("problems", JSON.stringify([...problems]));
-    const text = `${problems.size} ${problems.size === 1 ? "book" : "books"} not added. See the red ones in the list.`;
-    $("problems").hidden = !problems.size;
-    if ($("problems").textContent !== text) $("problems").textContent = text;
-  }
-
-  function showProblem(row, isbn, problem) {
-    setProblem(isbn, problem);
-    const skip = () => {
-      setProblem(isbn, null);
-      row.remove();
-      rows.delete(isbn);
-    };
-    show(row, {
-      title: isbn,
-      note: problem.note,
-      state: "error",
-      link: problem.byHandUrl ? { text: "Add by hand", href: problem.byHandUrl } : null,
-      action: problem.canRetry ? { text: "Try again", run: () => addByIsbn(isbn) } : { text: "Skip", run: skip },
-    });
+  function showProblem(row, isbn, problem, canRetry) {
+    const action = canRetry ? { text: "Try again", run: () => addByIsbn(isbn) } : null;
+    show(row, { title: isbn, note: `Not added: ${problem}.`, state: "error", action });
   }
 
   async function addByIsbn(isbn) {
@@ -284,13 +266,12 @@
     try {
       answer = await post(scanUrl, { isbn });
     } catch {
-      showProblem(row, isbn, { note: "Not added: our server didn't answer.", canRetry: true });
+      showProblem(row, isbn, "our server didn't answer", true);
       return;
     }
     const { ok, data } = answer;
     if (!ok) {
       // Only a typed ISBN can be wrong. Give it back for correction.
-      setProblem(isbn, null);
       row.remove();
       rows.delete(isbn);
       $("typed-error").textContent = data.error;
@@ -301,19 +282,15 @@
     }
     // The server answers with 13 digits, also when the 10 digits of an older book were typed.
     if (data.isbn !== isbn) {
-      setProblem(isbn, null);
       rows.get(data.isbn)?.remove();
       rows.delete(isbn);
       rows.set(data.isbn, row);
     }
     if (!data.book) {
       const canRetry = data.unavailable.length > 0;
-      const reason = canRetry ? `${data.unavailable.join(" and ")} didn't answer` : "the online catalogs don't know this book";
-      showProblem(row, data.isbn, { note: `Not added: ${reason}.`, byHandUrl: data.by_hand_url, canRetry });
-    } else {
-      setProblem(data.isbn, null);
-      showBook(row, data);
-    }
+      const reason = canRetry ? `${data.unavailable.join(" and ")} didn't answer` : "no online catalog knows this book. Only an admin can add it";
+      showProblem(row, data.isbn, reason, canRetry);
+    } else showBook(row, data);
   }
 
   function showBook(row, { isbn, added, book }) {
@@ -332,7 +309,7 @@
         const { ok } = await post(book.undo_url);
         if (!ok) throw new Error();
       } catch {
-        show(row, { ...common, note: "Couldn't undo. It's still in your books.", state: "error", action: { text: "Try again", run: undo } });
+        show(row, { ...common, note: "Couldn't undo. It's still in your books.", state: "check", action: { text: "Try again", run: undo } });
         return;
       }
       undone.add(isbn);
@@ -353,8 +330,6 @@
     const request = () => fetch(url, { method: "POST", headers: { "X-CSRFToken": csrfToken }, keepalive: true });
     completeQueue = completeQueue.then(request).catch(() => {});
   }
-
-  for (const [isbn, problem] of problems) showProblem(rowFor(isbn), isbn, problem);
 
   // ---- Events ----
 
@@ -383,7 +358,7 @@
     $("start").classList.remove("primary");
     $("typed").querySelector("button").classList.add("primary");
     $("start").textContent = "Use this computer's camera";
-    $("other-ways").querySelector("summary").textContent = "No ISBN, or it isn't found?";
+    $("other-ways").querySelector("summary").textContent = "Have a photo of the barcode?";
     $("isbn").focus();
   }
 

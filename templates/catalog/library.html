@@ -2,7 +2,7 @@
 {% load static %}
 {% block content %}
 {% if total %}
-<form method="get" role="search" class="toolbar" id="toolbar">
+<form method="get" role="search" class="toolbar">
   <h1>My books <span class="muted">{% if query %}{{ page.paginator.count }} of {% endif %}{{ total }}</span></h1>
   <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Title, author or ISBN" aria-label="Search my books">
   <select name="sort" id="sort" aria-label="Sort by">

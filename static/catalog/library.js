@@ -1,3 +1,4 @@
+// For the library and for the page of a single book.
 (() => {
   "use strict";
 
@@ -20,6 +21,10 @@
 
   const sort = document.getElementById("sort");
   if (sort) sort.addEventListener("change", () => sort.form.requestSubmit());
+
+  document.getElementById("remove-form")?.addEventListener("submit", (event) => {
+    if (!confirm(event.target.dataset.confirm)) event.preventDefault();
+  });
 
   // Ask the server to complete books that an online catalog had no answer or cover for, one at a time. Stop at the
   // first one that fails, because the catalog is probably still down. The random order makes sure that one hopeless

@@ -20,7 +20,7 @@ class Book(models.Model):
     recorded in LibraryEntry.
     """
 
-    isbn = models.CharField("ISBN", max_length=13, unique=True, null=True, blank=True)
+    isbn = models.CharField("ISBN", max_length=13, unique=True)
     title = models.TextField()
     subtitle = models.TextField(blank=True)
     authors = ArrayField(models.TextField(), default=list, blank=True)

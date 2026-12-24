@@ -1,16 +1,19 @@
 # Books
 
-A private book catalog for a few people: scan a book's barcode with an iPhone and it is in your books, with details and
+A small book catalog: scan a book's barcode with an iPhone and it is in your books, with details and
 cover. On a computer, browse, search and sort them.
 
 - Every user has their own library. Book details are shared, so each ISBN is looked up online only once.
-  Only admins can change a book, in `/admin/`.
+  Books are added by ISBN, scanned or typed. Only admins can change a book or add one that no catalog knows, in
+  `/admin/`.
 - Details come from Open Library and, with an API key, Google Books. Their complete answers are kept in `Book.api_data`.
 - Scanning adds a book without a question and offers to undo it. To find books with doubtful details, filter by "needs
   check" in `/admin/`.
 - If an online catalog doesn't answer, the book is added with what the others know. Opening it, or the library, asks
   again later and fills the gaps.
-- Everything needs a login. There is no sign-up page: accounts are created in `/admin/`.
+- Everything needs a login. Anybody can create an account with an email address, which is also the login. The link in
+  the email confirms the address and lets the user choose a password. A forgotten password works the same way, so
+  accounts made in `/admin/` need an email address too.
 
 ## Set up
 
@@ -46,6 +49,7 @@ Read from the environment or, on the server, from Oracle Cloud instance metadata
 | `BOOKS_DB_NAME`, `BOOKS_DB_USER`, `BOOKS_DB_PASSWORD`, `BOOKS_DB_HOST` | PostgreSQL. Local defaults need no password |
 | `BOOKS_MEDIA_ROOT` | Where covers are kept. Default: `media/` in the checkout. Back it up with the database |
 | `BOOKS_GOOGLE_BOOKS_API_KEY` | Optional. Without it only Open Library is asked |
+| `BOOKS_EMAIL_HOST_USER`, `BOOKS_EMAIL_HOST_PASSWORD` | Mailgun login for `info.mkeda.me`. Local runs print emails instead |
 
 ## First deployment
 
@@ -56,9 +60,10 @@ git, so copy them to the server by hand. In this order:
 1. **Repositories.** Bitbucket `voron-raven/books` with the same webhook as the others, GitHub `mikekeda/books` as the
    mirror. Push `main`.
 2. **Settings**, in the VM's Oracle metadata: `BOOKS_SECRET_KEY` (at least 50 random characters), `BOOKS_DB_NAME`,
-   `BOOKS_DB_USER`, `BOOKS_DB_PASSWORD` and `BOOKS_GOOGLE_BOOKS_API_KEY`. No `BOOKS_DEBUG`. Use a second Google key for
-   the server, restricted to the Books API and its address. `oci compute instance update --metadata` **replaces** the
-   settings of all apps, so save the current ones first, and send them together with the new ones:
+   `BOOKS_DB_USER`, `BOOKS_DB_PASSWORD`, `BOOKS_GOOGLE_BOOKS_API_KEY`, `BOOKS_EMAIL_HOST_USER` and
+   `BOOKS_EMAIL_HOST_PASSWORD`. No `BOOKS_DEBUG`. Use a second Google key for the server, restricted to the Books API
+   and its address. `oci compute instance update --metadata` **replaces** the settings of all apps, so save the current
+   ones first, and send them together with the new ones:
 
    ```bash
    (umask 077; oci compute instance get --instance-id <id> --query data.metadata > ~/vm-settings-before.json)

@@ -204,6 +204,7 @@ class RetryTest(SimpleTestCase):
             "https://covers.openlibrary.org.example.com/1.jpg",
             "https://notarchive.org/1.jpg",
             "http://covers.openlibrary.org/1.jpg",
+            "https://[broken/1.jpg",
         ):
             with self.subTest(address), self.assertRaises(requests.exceptions.InvalidURL):
                 download_cover(address)
