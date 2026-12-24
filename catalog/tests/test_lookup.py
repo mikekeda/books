@@ -1,5 +1,6 @@
 """Tests for the online lookup."""
 
+import io
 import logging
 import threading
 import time
@@ -9,7 +10,7 @@ from unittest.mock import patch
 import requests
 from django.test import SimpleTestCase, override_settings
 
-from catalog.lookup import _get_json, lookup
+from catalog.lookup import _get_json, download_cover, lookup
 from catalog.tests.fakes import DETAILS, EDITION, GOOGLE, ISBN, SPAM_EDITION, WORK, fake_catalogs
 
 
@@ -189,3 +190,39 @@ class RetryTest(SimpleTestCase):
         url, _ = self.serve((200, b"<html>"))
         with self.assertRaises(requests.exceptions.RequestException):
             _get_json(url, {})
+
+    def test_covers_only_come_from_cover_sites(self):
+        """Neither an odd address nor a redirect gets our server to fetch something else."""
+        url, log = self.serve((200, b"secret"))
+        inside = url.removeprefix("http://").rstrip("/")
+        for address in (
+            url,
+            f"https://{inside}/",
+            f"http://{inside}\\@covers.openlibrary.org/1.jpg",
+            f"https://{inside}\\@covers.openlibrary.org/1.jpg",
+            f"https://covers.openlibrary.org@{inside}/1.jpg",
+            "https://covers.openlibrary.org.example.com/1.jpg",
+            "https://notarchive.org/1.jpg",
+            "http://covers.openlibrary.org/1.jpg",
+        ):
+            with self.subTest(address), self.assertRaises(requests.exceptions.InvalidURL):
+                download_cover(address)
+
+        def answer(status, body=b"", **headers):
+            response = requests.Response()
+            response.status_code, response.raw = status, io.BytesIO(body)
+            response.headers.update(headers)
+            return response
+
+        def send(_adapter, request, **_kwargs):
+            response = answers.pop(0)
+            response.url, response.request = request.url, request
+            return response
+
+        with patch("requests.adapters.HTTPAdapter.send", autospec=True, side_effect=send):
+            answers = [answer(302, Location="https://ia800.us.archive.org/1.jpg"), answer(200, b"picture")]
+            self.assertEqual(download_cover("https://covers.openlibrary.org/1.jpg"), b"picture")
+            answers = [answer(302, Location=url), answer(200, b"secret")]
+            with self.assertRaises(requests.exceptions.InvalidURL):
+                download_cover("https://covers.openlibrary.org/1.jpg")
+        self.assertEqual(log, [])

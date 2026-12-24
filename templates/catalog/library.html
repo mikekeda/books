@@ -4,7 +4,7 @@
 {% if total %}
 <form method="get" role="search" class="toolbar" id="toolbar">
   <h1>My books <span class="muted">{% if query or only_doubtful %}{{ page.paginator.count }} of {% endif %}{{ total }}</span></h1>
-  <input type="search" name="q" value="{{ query }}" placeholder="Title, author or ISBN" aria-label="Search my books">
+  <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Title, author or ISBN" aria-label="Search my books">
   <select name="sort" id="sort" aria-label="Sort by">
     {% for name, label in sorts %}<option value="{{ name }}"{% if name == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>

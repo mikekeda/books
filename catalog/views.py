@@ -46,7 +46,8 @@ def library(request: HttpRequest) -> HttpResponse:
     only_doubtful = "check" in request.GET
     if only_doubtful:
         entries = doubtful
-    query = request.GET.get("q", "").replace("\x00", "").strip()
+    # Every word makes the search slower, and nobody types more than this.
+    query = request.GET.get("q", "").replace("\x00", "").strip()[:100]
     if query:
         entries = search(entries, query)
 

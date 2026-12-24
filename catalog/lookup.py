@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 import requests
 from django.conf import settings
 from requests.adapters import HTTPAdapter
-from urllib3.util import Retry
+from urllib3.util import Retry, parse_url
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +46,9 @@ WORK_FIELDS = (
 
 MAX_COVER_BYTES = 10 * 1024 * 1024
 
+# Open Library redirects its covers to archive.org and from there to one of its servers.
+COVER_HOSTS = ("covers.openlibrary.org", "books.google.com", "archive.org")
+
 
 @dataclass
 class Record:
@@ -73,10 +76,26 @@ class Result:
     unavailable: list[str]
 
 
-def _get(url: str, **kwargs) -> requests.Response:
+class CoverAdapter(HTTPAdapter):
+    """
+    Only connects to the sites that keep covers, also after a redirect.
+
+    Cover addresses come from public records. They must not make our server fetch something else, such as the
+    settings of all apps from the server's own metadata service.
+    """
+
+    def send(self, request, *args, **kwargs):
+        # Read by the same code that makes the connection. Others understand some odd addresses differently.
+        host = parse_url(request.url).host or ""
+        if not request.url.startswith("https://") or not (host in COVER_HOSTS or host.endswith(".archive.org")):
+            raise requests.exceptions.InvalidURL("This isn't the address of a cover.")
+        return super().send(request, *args, **kwargs)
+
+
+def _get(url: str, adapter: type[HTTPAdapter] = HTTPAdapter, **kwargs) -> requests.Response:
     with requests.Session() as session:
         for scheme in ("https://", "http://"):
-            session.mount(scheme, HTTPAdapter(max_retries=RETRY))
+            session.mount(scheme, adapter(max_retries=RETRY))
         headers = {"User-Agent": "BookCatalog/0.1", **kwargs.pop("headers", {})}
         response = session.get(url, timeout=TIMEOUT, headers=headers, **kwargs)
         response.raise_for_status()
@@ -96,7 +115,8 @@ def download_cover(url: str) -> bytes:
     """Return the image behind a cover address, or raise a RequestException."""
     content = bytearray()
     # Without default=false Open Library answers a missing cover with an empty picture.
-    with _get(url, params={"default": "false"} if "openlibrary" in url else None, stream=True) as response:
+    params = {"default": "false"} if "openlibrary" in url else None
+    with _get(url, CoverAdapter, params=params, stream=True) as response:
         for chunk in response.iter_content(64 * 1024):
             content += chunk
             if len(content) > MAX_COVER_BYTES:
@@ -252,8 +272,15 @@ def lookup(isbn: str) -> Result:
         name = SOURCES[key][0]
         try:
             answer, record = future.result(timeout=0)
-        except (requests.exceptions.RequestException, TimeoutError, AttributeError, KeyError, TypeError) as error:
-            # The last three mean that the answer didn't have the usual structure.
+        except (
+            requests.exceptions.RequestException,
+            TimeoutError,
+            ValueError,
+            AttributeError,
+            KeyError,
+            TypeError,
+        ) as error:
+            # The last four mean that the answer didn't have the usual structure.
             logger.warning("%s failed for %s: %r", key, isbn, error)
             if name not in unavailable:
                 unavailable.append(name)

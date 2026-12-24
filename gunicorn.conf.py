@@ -13,4 +13,5 @@ max_requests_jitter = 200
 preload_app = True
 umask = 0o117  # The socket is only for nginx, which runs as the same user.
 control_socket_disable = True  # Its default place would be shared by all apps of that user.
+forwarder_headers = ""  # Nobody may change the address of a request, because nginx limits logins by address.
 loglevel = "info"

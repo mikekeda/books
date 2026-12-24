@@ -15,7 +15,7 @@ from django.utils import timezone
 from PIL import Image
 
 from catalog.forms import BookForm
-from catalog.lookup import lookup
+from catalog.lookup import download_cover, lookup
 from catalog.models import Book, LibraryEntry
 from catalog.tests.fakes import DETAILS, EDITION, GOOGLE, ISBN, SPAM_EDITION, WORK, fake_catalogs
 
@@ -346,6 +346,7 @@ class LibraryTest(CatalogTestCase):
         self.give(self.ann, title="One")
         self.give(self.ann, title="Two")
         self.assertContains(self.client.get(reverse("library"), {"q": "two"}), "1 of 2")
+        self.assertEqual(len(self.client.get(reverse("library"), {"q": "a " * 2000}).context["query"]), 100)
 
     def test_pages_render(self):
         """Pages that no other test opens."""
@@ -464,9 +465,11 @@ class CoverTest(CatalogTestCase):
 
     def test_only_known_sites_are_downloaded_from(self):
         """An address in a public record must not make our server fetch just anything."""
-        book = self.give(self.ann, cover_url="http://169.254.169.254/opc/v2/instance/metadata/")
-        self.assertFalse(self.keep_cover(book))
-        self.download.assert_not_called()
+        self.download.side_effect = download_cover
+        with patch("requests.adapters.HTTPAdapter.send") as send:
+            for url in ("http://169.254.169.254/opc/v2/instance/metadata/", "https://[broken/cover.jpg"):
+                self.assertFalse(self.keep_cover(self.give(self.ann, cover_url=url)))
+        send.assert_not_called()
 
     def test_editing_keeps_a_cover_saved_meanwhile(self):
         """The edit form was opened before the cover arrived."""
@@ -484,11 +487,12 @@ class CoverTest(CatalogTestCase):
         exif = Image.Exif()
         exif[0x0112] = 6  # Taken with the phone turned by 90 degrees.
         exif.get_ifd(0x8825)[1] = "N"  # GPS position.
-        self.assertContains(self.upload(book, picture((3000, 2000), exif=exif)), "Cover saved")
+        self.assertContains(self.upload(book, picture((3000, 2000), exif=exif, comment=b"At home")), "Cover saved")
         book.refresh_from_db()
         with Image.open(book.cover.path) as image:
             self.assertEqual((image.format, image.size), ("JPEG", (800, 1200)))
             self.assertFalse(image.getexif())
+            self.assertNotIn("comment", image.info)
 
         old_name = book.cover.name
         self.upload(book, picture(image_format="PNG"))

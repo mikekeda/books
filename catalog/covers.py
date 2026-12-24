@@ -3,8 +3,8 @@
 import io
 import logging
 import struct
+import threading
 from typing import BinaryIO
-from urllib.parse import urlsplit
 
 import requests
 from django.core.files.base import ContentFile
@@ -16,12 +16,14 @@ from catalog.models import Book
 
 logger = logging.getLogger(__name__)
 
-COVER_HOSTS = {"covers.openlibrary.org", "books.google.com"}
 MAX_SIZE = (800, 1200)
 # Pillow refuses twice this. Phones take up to 48 megapixels, and small files can unpack into gigabytes.
 Image.MAX_IMAGE_PIXELS = 25_000_000
 
 MIN_SIDE = 50
+
+# One picture at a time in each worker. Even a small file can need a gigabyte of memory while it is unpacked.
+_PREPARING = threading.Lock()
 
 
 def _prepare(image_file: BinaryIO) -> ContentFile:
@@ -43,13 +45,14 @@ def _prepare(image_file: BinaryIO) -> ContentFile:
 
     picture.thumbnail(MAX_SIZE)
     output = io.BytesIO()
-    picture.save(output, "JPEG", quality=85, optimize=True)
+    picture.save(output, "JPEG", quality=85, optimize=True, comment=b"")
     return ContentFile(output.getvalue())
 
 
 def save_cover(book: Book, image_file: BinaryIO, replace: bool = True) -> None:
     """Make this image the book's cover and delete the old file. Raises ValueError if it isn't a usable picture."""
-    content = _prepare(image_file)
+    with _PREPARING:
+        content = _prepare(image_file)
     with transaction.atomic():
         # Locked, so that a photo and a download that finish at the same moment can't undo each other.
         current = Book.objects.select_for_update().get(pk=book.pk)
@@ -68,7 +71,7 @@ def keep_online_cover(book: Book) -> None:
 
     This can take many seconds when the cover server is struggling, so never make a person wait for it.
     """
-    if book.cover or urlsplit(book.cover_url).hostname not in COVER_HOSTS:
+    if book.cover or not book.cover_url:
         return
     if book.needs_check and book.unavailable_sources:
         return  # Probably another edition's cover. The right one may come once every catalog has answered.
