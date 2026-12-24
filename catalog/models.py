@@ -25,8 +25,7 @@ class Book(models.Model):
     subtitle = models.TextField(blank=True)
     authors = ArrayField(models.TextField(), default=list, blank=True)
     publisher = models.TextField(blank=True)
-    # Free text, because catalogs write anything from "2017" to "11.03.2020".
-    published = models.TextField(blank=True)
+    year = models.PositiveSmallIntegerField(null=True, blank=True)
     pages = models.PositiveIntegerField(null=True, blank=True)
     cover = models.ImageField(upload_to=cover_path, blank=True)
     cover_url = models.URLField(max_length=1000, blank=True, help_text="Where the online catalog keeps the cover.")
@@ -56,13 +55,14 @@ class Book(models.Model):
 
     @property
     def full_title(self) -> str:
-        """Title and subtitle on one line."""
-        return f"{self.title}: {self.subtitle}" if self.subtitle else self.title
+        """Title and subtitle on one line. Some catalogs write the subtitle into the title too."""
+        repeated = self.title.casefold().endswith(self.subtitle.casefold())
+        return self.title if repeated else f"{self.title}: {self.subtitle}"
 
     @property
     def details(self) -> str:
-        """Publisher, date and length on one line, leaving out what is unknown."""
-        return " · ".join(filter(None, (self.publisher, self.published, self.pages and f"{self.pages} pages")))
+        """Publisher, year and length on one line, leaving out what is unknown."""
+        return " · ".join(filter(None, (self.publisher, str(self.year or ""), self.pages and f"{self.pages} pages")))
 
     @property
     def cover_src(self) -> str:

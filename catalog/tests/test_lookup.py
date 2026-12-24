@@ -57,13 +57,31 @@ class LookupTest(SimpleTestCase):
             with self.subTest(note=note), fake_catalogs(edition={**bare, "pagination": note}):
                 self.assertEqual(lookup(ISBN).record.pages, expected)
 
+    def test_year_from_a_date(self):
+        """Every catalog writes dates in its own way."""
+        for date, expected in (
+            ("2008", 2008),
+            ("Apr 02, 2017", 2017),
+            ("07/01/2015", 2015),
+            ("n.d.", None),
+            ("", None),
+        ):
+            with self.subTest(date=date), fake_catalogs(edition={**EDITION, "publish_date": date}):
+                self.assertEqual(lookup(ISBN).record.year, expected)
+
+    def test_missing_article_comes_from_google(self):
+        """Open Library often has "God Equation" for "The God Equation"."""
+        with fake_catalogs(edition=EDITION, google=[{**GOOGLE, "title": "The Clean Code"}]):
+            record = lookup(ISBN).record
+        self.assertEqual((record.title, record.pages, bool(record.google_url)), ("The Clean Code", 431, True))
+
     def test_gaps_filled_from_same_edition_only(self):
         """A missing cover comes from Google's record of the same ISBN, never from the general record."""
-        bare = {key: value for key, value in EDITION.items() if key not in ("cover", "number_of_pages")}
+        bare = {key: value for key, value in EDITION.items() if key not in ("cover", "number_of_pages", "publish_date")}
         with fake_catalogs(edition=bare, works=[WORK], google=[GOOGLE]):
             record = lookup(ISBN).record
         self.assertEqual(record.title, "Clean Code")
-        self.assertEqual(record.pages, 464)
+        self.assertEqual((record.pages, record.year), (464, 2009))
         self.assertEqual(
             record.cover_url, "https://books.google.com/books/content?id=abc&zoom=1&source=gbs_api&fife=w800"
         )

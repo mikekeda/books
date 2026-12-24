@@ -22,12 +22,10 @@ class BookForm(forms.ModelForm):
     class Meta:
         """How the fields look."""
 
-        labels = {"published": "Year or date"}
         widgets = {
             "title": forms.TextInput(attrs={"size": 60}),
             "subtitle": forms.TextInput(attrs={"size": 60}),
             "publisher": forms.TextInput,
-            "published": forms.TextInput,
             # These types make iPhones send a JPEG instead of their own format, which we can't read.
             "cover": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
         }
@@ -60,7 +58,7 @@ class BookAdmin(admin.ModelAdmin):
     form = BookForm
     readonly_fields = ("cover_url", "google_url", "unavailable_sources", "api_data", "api_fetched_at")
     readonly_fields += ("created_at", "updated_at")
-    fields = ("title", "subtitle", "authors", "publisher", "published", "pages", "isbn", "cover", "needs_check")
+    fields = ("title", "subtitle", "authors", "publisher", "year", "pages", "isbn", "cover", "needs_check")
     fields += readonly_fields
 
 

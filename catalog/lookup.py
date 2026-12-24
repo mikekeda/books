@@ -58,7 +58,7 @@ class Record:
     subtitle: str = ""
     authors: list[str] = field(default_factory=list)
     publisher: str = ""
-    published: str = ""
+    year: int | None = None
     pages: int | None = None
     cover_url: str = ""
     # False when the details describe the book in general, not the exact edition with this ISBN.
@@ -132,6 +132,12 @@ def _page_count(value) -> int | None:
     return value if isinstance(value, int) and 0 < value < 100_000 else None
 
 
+def _year(date: str | None) -> int | None:
+    """Catalogs write "2017", "Apr 02, 2017", "07/01/2015" or "2018-Mar-06". Only the year is clear in all of them."""
+    match = re.search(r"1[4-9]\d\d|20\d\d", date or "")
+    return int(match[0]) if match else None
+
+
 def _open_library_edition(isbn: str) -> tuple[dict, Record | None]:
     """The exact edition. This is the record that has the title in the language of the printed book."""
     key = f"ISBN:{isbn}"
@@ -146,7 +152,7 @@ def _open_library_edition(isbn: str) -> tuple[dict, Record | None]:
         subtitle=raw.get("subtitle") or "",
         authors=[author["name"] for author in raw.get("authors") or [] if author.get("name")],
         publisher=", ".join(item["name"] for item in raw.get("publishers") or [] if item.get("name")),
-        published=raw.get("publish_date") or "",
+        year=_year(raw.get("publish_date")),
         pages=_page_count(raw.get("number_of_pages")) or _page_count(raw.get("pagination")),
         cover_url=cover.get("large") or cover.get("medium") or "",
     )
@@ -209,7 +215,7 @@ def _google_books(isbn: str) -> tuple[dict, Record | None]:
                 subtitle=info.get("subtitle") or "",
                 authors=info.get("authors") or [],
                 publisher=info.get("publisher") or "",
-                published=info.get("publishedDate") or "",
+                year=_year(info.get("publishedDate")),
                 pages=_page_count(info.get("pageCount")),
                 cover_url=_google_cover(info),
                 google_url=f"https://books.google.com/books?{urlencode({'id': item['id']})}",
@@ -249,7 +255,9 @@ def _choose(records: list[Record]) -> Record | None:
         # Fill gaps only from another credible record of the same edition, so covers and page counts match.
         for other in credible[1:]:
             if other.exact_edition:
-                for name in ("subtitle", "publisher", "published", "pages", "cover_url"):
+                if other.title.casefold() == f"the {best.title.casefold()}":  # Open Library often leaves it out.
+                    best.title, best.google_url = other.title, other.google_url
+                for name in ("subtitle", "publisher", "year", "pages", "cover_url"):
                     if not getattr(best, name) and getattr(other, name):
                         setattr(best, name, getattr(other, name))
                         best.google_url = best.google_url or other.google_url

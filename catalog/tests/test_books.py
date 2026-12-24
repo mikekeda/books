@@ -66,6 +66,7 @@ class ScanTest(CatalogTestCase):
         self.assertTrue(answer["added"])
         book = self.ann.entries.get().book
         self.assertEqual((book.isbn, book.authors, book.pages), (ISBN, ["Robert C. Martin"], 431))
+        self.assertEqual((book.full_title, book.details), ("Clean Code", "Prentice Hall · 2008 · 431 pages"))
         self.assertEqual(book.api_data["open_library_details"], DETAILS)
         self.assertEqual(book.api_data["open_library_work"], {"docs": [WORK]})
         self.assertIsNotNone(book.api_fetched_at)
@@ -81,6 +82,11 @@ class ScanTest(CatalogTestCase):
         self.assertEqual((self.ann.entries.count(), self.bob.entries.count()), (0, 1))
         self.assertEqual(self.client.post(undo_url).status_code, 404)
         self.assertTrue(Book.objects.filter(pk=book.pk).exists())
+
+    def test_subtitle_is_shown_once(self):
+        """Also if the catalog wrote it into the title."""
+        for title, subtitle, expected in (("A", "B", "A: B"), ("A: b", "B", "A: b"), ("B", "B", "B"), ("A", "", "A")):
+            self.assertEqual(Book(title=title, subtitle=subtitle).full_title, expected)
 
     def test_known_book_needs_no_request(self):
         """Not for the same user, and not for anyone else."""

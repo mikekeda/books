@@ -18,6 +18,7 @@ WORK = {"title": "Clean Code (work)", "author_name": ["Robert C. Martin"], "cove
 GOOGLE = {
     "title": "Clean Code (Google)",
     "authors": ["Robert C. Martin"],
+    "publishedDate": "2009-08-01",
     "pageCount": 464,
     "industryIdentifiers": [{"type": "ISBN_13", "identifier": ISBN}],
     "imageLinks": {"thumbnail": "http://books.google.com/books/content?id=abc&zoom=1&edge=curl&source=gbs_api"},
