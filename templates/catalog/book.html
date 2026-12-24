@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}{{ entry.book.title }}{% endblock %}
 {% block content %}
-{% with book=entry.book %}
+{% with book=entry.book google=entry.book.api_data.google_books %}
 <article class="book"{% if book.is_incomplete %} data-complete-url="{% url 'complete_book' book.pk %}"{% endif %}>
   {% if book.cover_src %}<img class="cover" src="{{ book.cover_src }}" alt="Cover of {{ book.title }}">{% endif %}
   <div class="about">
@@ -10,13 +10,15 @@
     {% if book.authors %}<p>{{ book.authors|join:", " }}</p>{% endif %}
     {% if book.details %}<p class="muted">{{ book.details }}</p>{% endif %}
     <p class="muted">ISBN {{ book.isbn }} · Added {{ entry.added_at|date:"j F Y" }}</p>
-    {% if book.google_url %}<p class="muted">Powered by Google · <a href="{{ book.google_url }}" target="_blank" rel="noopener">View on Google Books</a></p>{% endif %}
     {% if book.warning %}<p class="warning">{{ book.warning }}</p>{% endif %}
 
     <form method="post" action="{% url 'remove_book' book.pk %}" id="remove-form" data-confirm="Remove “{{ book.title }}” from your books?">
       {% csrf_token %}
       <button type="submit" class="danger">Remove from my books</button>
     </form>
+
+    {% if google.volumeInfo.description %}<p>{{ google.volumeInfo.description }}</p>{% endif %}
+    {% if google.id %}<p class="muted">Powered by Google · <a href="https://books.google.com/books?id={{ google.id }}" target="_blank" rel="noopener">View on Google Books</a></p>{% endif %}
   </div>
 </article>
 {% endwith %}

@@ -158,6 +158,14 @@ class ScanTest(CatalogTestCase):
         other = self.give(self.ann)
         self.assertNotContains(self.client.get(reverse("book", args=[other.pk])), "Powered by Google")
 
+    def test_description(self):
+        """With the link to Google even if the other details came from elsewhere."""
+        google = {"id": "abc", "volumeInfo": {"description": "<b> A story"}}
+        book = self.give(self.ann, api_data={"google_books": google})
+        page = self.client.get(reverse("book", args=[book.pk]))
+        self.assertContains(page, "&lt;b&gt; A story")
+        self.assertContains(page, "https://books.google.com/books?id=abc")
+
     def test_missing_book(self):
         """Nothing is saved, and an outage is told apart from a book that doesn't exist."""
         with fake_catalogs():

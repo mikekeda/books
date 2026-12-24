@@ -281,11 +281,12 @@ select {
 }
 
 .about > * {
+  max-width: 40rem;
   margin: 0;
 }
 
 .about form {
-  margin-top: 1rem;
+  margin: 1rem 0;
 }
 
 /* The usual shape of a cover is reserved, so that buttons don't move when it loads. */
