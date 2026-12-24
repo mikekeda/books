@@ -1,16 +1,17 @@
 """
 Views for the catalog app.
 
-The LoginRequired middleware asks for a login on every page. Each view only ever touches the library of the user
-who is logged in: apart from adding books, everything goes through _own_entry(). Only the admin can add a book
-that no online catalog knows, or change one.
+The LoginRequired middleware asks for a login on every page but the homepage. Each view only ever touches the library
+of the user who is logged in: apart from adding books, everything goes through _own_entry(). Only the admin can add a
+book that no online catalog knows, or change one.
 """
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_not_required
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from catalog.covers import keep_online_cover
 from catalog.isbn import normalize_isbn
@@ -23,9 +24,13 @@ def _own_entry(request: HttpRequest, book_id: int) -> LibraryEntry:
     return get_object_or_404(LibraryEntry.objects.select_related("book"), user=request.user, book_id=book_id)
 
 
-@require_GET
+@login_not_required
+@require_safe
 def library(request: HttpRequest) -> HttpResponse:
-    """The user's books as a grid of covers, with search and sorting."""
+    """The user's books as a grid of covers, with search and sorting. Visitors see what the app is."""
+    if not request.user.is_authenticated:
+        return render(request, "catalog/home.html")
+
     entries = LibraryEntry.objects.filter(user=request.user).select_related("book").defer("book__api_data")
     total = entries.count()
     # Every word makes the search slower, and nobody types more than this.

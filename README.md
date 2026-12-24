@@ -11,9 +11,9 @@ cover. On a computer, browse, search and sort them.
   check" in `/admin/`.
 - If an online catalog doesn't answer, the book is added with what the others know. Opening it, or the library, asks
   again later and fills the gaps.
-- Everything needs a login. Anybody can create an account with an email address, which is also the login. The link in
-  the email confirms the address and lets the user choose a password. A forgotten password works the same way, so
-  accounts made in `/admin/` need an email address too.
+- Everything but the homepage needs a login. Anybody can create an account with an email address, which is also the
+  login. The link in the email confirms the address and lets the user choose a password. A forgotten password works the
+  same way, so accounts made in `/admin/` need an email address too.
 
 ## Set up
 

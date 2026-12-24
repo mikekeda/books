@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Books: scan your home library{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Books</h1>
+  <p>Scan the barcodes of your books, and see your whole library on your phone or computer.</p>
+  <div class="actions">
+    <a class="button primary" href="{% url 'signup' %}">Create account</a>
+    <a class="button" href="{% url 'login' %}">Log in</a>
+  </div>
+  <ul>
+    <li><strong>Scan or type the ISBN.</strong> The title, author and cover are added for you.</li>
+    <li><strong>Find any of your books</strong> by title, author, genre or ISBN.</li>
+    <li><strong>Your library is yours.</strong> Other users can't see your books.</li>
+  </ul>
+  <p class="muted">Book details come from <a href="https://openlibrary.org/">Open Library</a> and <a href="https://books.google.com/">Google Books</a>. The source code is on <a href="https://github.com/mikekeda/books">GitHub</a>.</p>
+</div>
+{% endblock %}

@@ -26,17 +26,19 @@ class SignUpTest(TestCase):
         """The account works after opening the link, once. Later the email address is the login."""
         self.ask("signup", "Ann@Example.com")
         self.assertFalse(self.client.login(username="ann@example.com", password=""))
-        self.assertEqual(self.client.get(reverse("library")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("account")).status_code, 302)
         address = self.open_link().request["PATH_INFO"]
-        response = self.client.post(address, {"new_password1": PASSWORD, "new_password2": PASSWORD})
-        self.assertRedirects(response, reverse("library"))
+        response = self.client.post(address, {"new_password1": PASSWORD, "new_password2": PASSWORD}, follow=True)
+        self.assertContains(response, "No books yet")
         user = User.objects.get()
         self.assertEqual((user.username, user.email, user.is_staff), ("ann@example.com", "ann@example.com", False))
 
         self.client.logout()
         self.assertContains(self.open_link(), "used already")
-        response = self.client.post(reverse("login"), {"username": "Ann@example.com", "password": PASSWORD})
-        self.assertRedirects(response, reverse("library"))
+        response = self.client.post(
+            reverse("login"), {"username": "Ann@example.com", "password": PASSWORD}, follow=True
+        )
+        self.assertContains(response, "No books yet")
 
     def test_known_address(self):
         """Signing up again neither changes the account nor tells that there is one. It just sends a link."""

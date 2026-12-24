@@ -183,13 +183,23 @@ class LibraryTest(CatalogTestCase):
         """Pages come back after the login. Addresses that only accept forms don't, because they'd show an error."""
         book = self.give(self.ann)
         self.client.logout()
-        for page in (reverse("library"), reverse("scan"), reverse("password"), reverse("book", args=[book.pk])):
+        for page in (reverse("scan"), reverse("password"), reverse("book", args=[book.pk])):
             self.assertRedirects(self.client.get(page), f"{reverse('login')}?next={page}")
         for name in ("undo_scan", "complete_book", "remove_book"):
             self.assertRedirects(self.client.post(reverse(name, args=[book.pk])), reverse("login"))
         self.assertRedirects(self.scan(), reverse("login"))
         self.assertEqual(self.client.get(reverse("login")).status_code, 200)
         self.assertEqual(LibraryEntry.objects.count(), 1)
+
+    def test_homepage(self):
+        """Visitors see what the app is at the address where users see their books."""
+        book = self.give(self.ann)
+        self.assertContains(self.client.get(reverse("library")), book.title)
+        self.client.logout()
+        page = self.client.get(reverse("library"))
+        self.assertContains(page, reverse("signup"))
+        self.assertNotContains(page, book.title)
+        self.assertEqual(self.client.head(reverse("library")).status_code, 200)
 
     def test_other_libraries_are_out_of_reach(self):
         """Ann can't see, change or remove what only Bob has."""
