@@ -109,13 +109,14 @@ git, so copy them to the server by hand. In this order:
 
    ```sql
    INSERT INTO repos (title, name, url, codacy, processes)
-   VALUES ('Books', 'books', 'https://books.mkeda.me', '', '{t}');
+   VALUES ('Books', 'books', 'https://books.mkeda.me', '<address of the Codacy grade badge>', '{t}');
    ```
-8. **Jenkins.** Save the password of `build_books_admin` as a credential of the kind "Secret text" with the ID
-   `db-pass-books`. Copy the job `Jess_blog`, name it `Books`, and change:
+8. **Jenkins.** Save two credentials of the kind "Secret text": the password of `build_books_admin` with the ID
+   `db-pass-books`, and Codacy's project token with the ID `codacy-books`. Copy the job `Jess_blog`, name it `Books`,
+   and change:
 
    - Repository: `git@ssh.bitbucket.org:voron-raven/books.git`. The `https` address only works for public repositories.
-   - Bindings: `db-pass-books` instead of `db-pass-jess`, and no `codacy-jess`.
+   - Bindings: `db-pass-books` and `codacy-books` instead of `db-pass-jess` and `codacy-jess`.
    - The two build steps. The two steps after the build stay as they are.
 
    Step 1, the tests:
@@ -134,7 +135,11 @@ git, so copy them to the server by hand. In this order:
    pip install -r requirements-dev.txt
    python manage.py migrate
    python manage.py jenkins -v 2 --enable-coverage --pep8-exclude migrations --pep8-max-line-length 120 --pylint-rcfile .pylintrc
+   wget -qO - https://coverage.codacy.com/get.sh | bash /dev/stdin report -r reports/coverage.xml
    ```
+
+   Push to GitHub before Bitbucket, which starts the build. Codacy reads the code from GitHub, and shows the coverage
+   only of commits that it has analysed.
 
    Step 2, the deployment. Unlike in the other jobs, nothing deletes the old styles first, because pages that are open
    still use them. Without `collectstatic` every page fails. Never add `git clean -x`: it would delete the covers.
