@@ -342,7 +342,7 @@
       ...common,
       note: book.warning ? `Added. ${book.warning}` : "Added.",
       state: book.warning ? "check" : "added",
-      link: book.warning ? { text: "Check details", href: book.edit_url } : { text: "Open", href: book.url },
+      link: { text: "Open", href: book.url },
       action: { text: "Undo", run: undo },
     });
   }

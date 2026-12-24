@@ -1,9 +1,11 @@
 """Forms for the catalog app."""
 
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
 from django.urls import reverse
 from django.utils.html import format_html
 
+from catalog.covers import prepare_cover
 from catalog.isbn import normalize_isbn
 from catalog.models import Book
 
@@ -21,7 +23,7 @@ class LinesField(forms.CharField):
 
 
 class BookForm(forms.ModelForm):
-    """Add a book by hand or correct its details."""
+    """Add a book by hand or, in the admin, correct its details."""
 
     authors = LinesField(required=False, widget=forms.Textarea(attrs={"rows": 2}), help_text="One per line.")
 
@@ -29,14 +31,16 @@ class BookForm(forms.ModelForm):
         """The details a person can read off the book."""
 
         model = Book
-        fields = ("title", "subtitle", "authors", "publisher", "published", "pages", "isbn")
+        fields = ("title", "subtitle", "authors", "publisher", "published", "pages", "isbn", "cover")
         labels = {"published": "Year or date"}
         widgets = {
-            "title": forms.TextInput,
-            "subtitle": forms.TextInput,
+            "title": forms.TextInput(attrs={"size": 60}),
+            "subtitle": forms.TextInput(attrs={"size": 60}),
             "publisher": forms.TextInput,
             "published": forms.TextInput,
             "isbn": forms.TextInput(attrs={"autocomplete": "off"}),
+            # These types make iPhones send a JPEG instead of their own format, which we can't read.
+            "cover": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -52,6 +56,16 @@ class BookForm(forms.ModelForm):
         )
         if self.instance.isbn:
             self.fields["isbn"].disabled = True
+
+    def clean_cover(self):
+        """Shrink a new cover, which also removes the place where the photo was taken."""
+        cover = self.cleaned_data["cover"]
+        if cover is False:  # "Clear" was ticked in the admin. The online cover would come back otherwise.
+            self.instance.cover_url = ""
+        try:
+            return prepare_cover(cover) if isinstance(cover, UploadedFile) else cover
+        except ValueError as error:
+            raise forms.ValidationError(str(error)) from error
 
     def clean_isbn(self) -> str | None:
         """Store every ISBN in the same 13-digit form."""

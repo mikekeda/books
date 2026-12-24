@@ -1,13 +1,13 @@
 # Books
 
 A private book catalog for a few people: scan a book's barcode with an iPhone and it is in your books, with details and
-cover. On a computer, browse, search, sort and correct them.
+cover. On a computer, browse, search and sort them.
 
-- Every user has their own library. Book details are shared, so each ISBN is looked up online only once, and a
-  correction by one owner is seen by all.
+- Every user has their own library. Book details are shared, so each ISBN is looked up online only once.
+  Only admins can change a book, in `/admin/`.
 - Details come from Open Library and, with an API key, Google Books. Their complete answers are kept in `Book.api_data`.
-- Scanning adds a book without a question and offers to undo it. Books with doubtful details are listed under "Needs
-  checking" in the library.
+- Scanning adds a book without a question and offers to undo it. To find books with doubtful details, filter by "needs
+  check" in `/admin/`.
 - If an online catalog doesn't answer, the book is added with what the others know. Opening it, or the library, asks
   again later and fills the gaps.
 - Everything needs a login. There is no sign-up page: accounts are created in `/admin/`.

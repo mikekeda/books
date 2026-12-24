@@ -3,19 +3,13 @@
 {% block content %}
 {% if total %}
 <form method="get" role="search" class="toolbar" id="toolbar">
-  <h1>My books <span class="muted">{% if query or only_doubtful %}{{ page.paginator.count }} of {% endif %}{{ total }}</span></h1>
+  <h1>My books <span class="muted">{% if query %}{{ page.paginator.count }} of {% endif %}{{ total }}</span></h1>
   <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Title, author or ISBN" aria-label="Search my books">
   <select name="sort" id="sort" aria-label="Sort by">
     {% for name, label in sorts %}<option value="{{ name }}"{% if name == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  {% if only_doubtful %}<input type="hidden" name="check" value="1">{% endif %}
   <noscript><button type="submit">Show</button></noscript>
 </form>
-{% if only_doubtful and page.object_list %}
-<p>These may have wrong details. Compare them with the book. <a href="{% url 'library' %}">Show all books</a></p>
-{% elif doubtful_total and not query %}
-<p><a class="warning" href="?check=1">Needs checking ({{ doubtful_total }})</a></p>
-{% endif %}
 {% else %}
 <div class="narrow">
   <h1>My books</h1>
@@ -36,7 +30,6 @@
       {% endif %}
       <strong>{{ entry.book.title }}</strong>
       <span class="muted">{{ entry.book.authors|join:", " }}</span>
-      {% if entry.book.needs_check %}<span class="warning">Needs checking</span>{% endif %}
     </a>
   </li>
   {% endfor %}
@@ -50,8 +43,6 @@
 {% endif %}
 {% elif query %}
 <p>Nothing found for “{{ query }}”. <a href="{% url 'library' %}">Show all books</a></p>
-{% elif only_doubtful %}
-<p>Nothing left to check. <a href="{% url 'library' %}">Show all books</a></p>
 {% endif %}
 {% csrf_token %}
 {% endblock %}

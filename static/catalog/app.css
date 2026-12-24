@@ -81,12 +81,6 @@ p {
   font-size: 0.9rem;
 }
 
-/* Tall enough for a thumb. */
-a.warning {
-  display: inline-block;
-  padding: 0.75rem 0;
-}
-
 .viewfinder {
   position: relative;
   overflow: hidden;
@@ -162,10 +156,6 @@ button:disabled {
   opacity: 0.6;
 }
 
-button + a.button {
-  margin-top: 0.6rem;
-}
-
 p + .button,
 p + .actions {
   margin-top: 1rem;
@@ -205,6 +195,7 @@ form label {
 }
 
 input:not([type="file"], [type="hidden"]),
+#id_cover,
 select,
 textarea {
   width: 100%;
@@ -369,8 +360,7 @@ input:disabled {
   -webkit-line-clamp: 2;
 }
 
-.actions form,
-.actions label {
+.actions form {
   margin: 0;
 }
 
@@ -539,10 +529,6 @@ details > .button {
     grid-column: 1 / -1;
   }
 
-  .book-form button + a.button {
-    margin-top: 0;
-  }
-
   .scan {
     grid-template-columns: auto 1fr auto;
   }
@@ -631,7 +617,6 @@ details > .button {
     margin-top: 0.75rem;
   }
 
-  .about .actions .button,
   .about .actions button {
     width: auto;
   }

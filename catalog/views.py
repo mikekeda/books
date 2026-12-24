@@ -2,7 +2,7 @@
 Views for the catalog app.
 
 The LoginRequired middleware asks for a login on every page. Each view only ever touches the library of the user
-who is logged in: apart from adding books, everything goes through _own_entry().
+who is logged in: apart from adding books, everything goes through _own_entry(). Books are changed in the admin only.
 """
 
 from django.contrib import messages
@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils.http import urlencode
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from catalog.covers import keep_online_cover, save_cover
+from catalog.covers import keep_online_cover
 from catalog.forms import BookForm
 from catalog.isbn import normalize_isbn
 from catalog.models import LibraryEntry
@@ -28,24 +28,11 @@ def _own_entry(request: HttpRequest, book_id: int) -> LibraryEntry:
     return get_object_or_404(LibraryEntry.objects.select_related("book"), user=request.user, book_id=book_id)
 
 
-def _after_check(request: HttpRequest, book_id: int) -> HttpResponse:
-    """Go on to the other books that need checking, if there are any."""
-    if LibraryEntry.objects.filter(user=request.user, book__needs_check=True).exists():
-        return redirect(f"{reverse('library')}?check=1")
-    return redirect("book", book_id=book_id)
-
-
 @require_GET
 def library(request: HttpRequest) -> HttpResponse:
     """The user's books as a grid of covers, with search and sorting."""
     entries = LibraryEntry.objects.filter(user=request.user).select_related("book").defer("book__api_data")
     total = entries.count()
-    doubtful = entries.filter(book__needs_check=True)
-    doubtful_total = doubtful.count()
-
-    only_doubtful = "check" in request.GET
-    if only_doubtful:
-        entries = doubtful
     # Every word makes the search slower, and nobody types more than this.
     query = request.GET.get("q", "").replace("\x00", "").strip()[:100]
     if query:
@@ -59,8 +46,6 @@ def library(request: HttpRequest) -> HttpResponse:
         "page": page,
         "query": query,
         "total": total,
-        "doubtful_total": doubtful_total,
-        "only_doubtful": only_doubtful,
         "sort": sort,
         "sorts": [(name, label) for name, (label, _) in SORTS.items()],
     }
@@ -102,7 +87,6 @@ def scan_isbn(request: HttpRequest) -> JsonResponse:
                 "warning": book.warning,
                 "google_url": book.google_url,
                 "url": reverse("book", args=[book.pk]),
-                "edit_url": reverse("edit_book", args=[book.pk]),
                 "undo_url": reverse("undo_scan", args=[book.pk]),
                 "complete_url": reverse("complete_book", args=[book.pk]) if book.is_incomplete else None,
             },
@@ -120,63 +104,20 @@ def undo_scan(request: HttpRequest, book_id: int) -> JsonResponse:
 @require_http_methods(["GET", "POST"])
 def new_book(request: HttpRequest) -> HttpResponse:
     """Add a book by hand, when it has no barcode or no catalog knows it."""
-    form = BookForm(request.POST or None, initial={"isbn": request.GET.get("isbn", "")})
+    form = BookForm(request.POST or None, request.FILES or None, initial={"isbn": request.GET.get("isbn", "")})
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             book = form.save()
             LibraryEntry.objects.create(user=request.user, book=book)
-        messages.success(request, "Added. You can take a photo of the cover now.")
+        messages.success(request, "Added.")
         return redirect("book", book_id=book.pk)
-    return render(request, "catalog/book_form.html", {"form": form, "heading": "Add a book by hand"})
+    return render(request, "catalog/book_form.html", {"form": form})
 
 
 @require_GET
 def book_detail(request: HttpRequest, book_id: int) -> HttpResponse:
     """One of the user's books."""
     return render(request, "catalog/book.html", {"entry": _own_entry(request, book_id)})
-
-
-@require_http_methods(["GET", "POST"])
-def edit_book(request: HttpRequest, book_id: int) -> HttpResponse:
-    """Correct the details of one of the user's books. Everyone who has the book sees the correction."""
-    book = _own_entry(request, book_id).book
-    warning = book.warning
-    form = BookForm(request.POST or None, instance=book)
-    if request.method == "POST" and form.is_valid():
-        # Only what is on the form, because a cover may be saved in the background right now.
-        book = form.save(commit=False)
-        book.needs_check = False
-        book.save(update_fields=(*form.cleaned_data, "needs_check", "updated_at"))
-        messages.success(request, "Saved.")
-        return _after_check(request, book_id) if warning else redirect("book", book_id=book_id)
-    context = {"form": form, "heading": "Edit details", "warning": warning, "book_id": book_id}
-    return render(request, "catalog/book_form.html", context)
-
-
-@require_POST
-def confirm_book(request: HttpRequest, book_id: int) -> HttpResponse:
-    """The user compared a doubtful book with the real one, and its details are right."""
-    book = _own_entry(request, book_id).book
-    book.needs_check = False
-    book.save(update_fields=("needs_check", "updated_at"))
-    messages.success(request, f"“{book.title}” is checked.")
-    return _after_check(request, book_id)
-
-
-@require_POST
-def change_cover(request: HttpRequest, book_id: int) -> HttpResponse:
-    """Replace the cover of one of the user's books with a photo."""
-    book = _own_entry(request, book_id).book
-    photo = request.FILES.get("photo")
-    try:
-        if not photo:
-            raise ValueError("Please choose a photo first.")
-        save_cover(book, photo)
-    except ValueError as error:
-        messages.error(request, str(error))
-    else:
-        messages.success(request, "Cover saved.")
-    return redirect("book", book_id=book_id)
 
 
 @require_POST
