@@ -456,14 +456,6 @@ select {
   color: var(--danger);
 }
 
-.pages {
-  align-items: center;
-}
-
-.pages .muted {
-  text-align: center;
-}
-
 .scan .google {
   font-size: 0.8rem;
 }
@@ -574,18 +566,6 @@ details > .button {
 
   .grid a:hover strong {
     text-decoration: underline;
-  }
-
-  .pages {
-    justify-content: center;
-  }
-
-  .pages > .button {
-    flex: 0 0 10rem;
-  }
-
-  .pages > .muted {
-    flex: none;
   }
 
   .book:has(> .cover) {

@@ -224,8 +224,7 @@ class LibraryTest(CatalogTestCase):
             ("", ["Clean Code", "Гобіт, або Туди і звідти"]),
         ):
             with self.subTest(query=query):
-                page = self.client.get(reverse("library"), {"q": query}).context["page"]
-                self.assertEqual([entry.book.title for entry in page], expected)
+                self.assertEqual(self.titles(q=query), expected)
 
     def test_search_ignores_the_kind_of_apostrophe(self):
         """Books print one kind and phones type another. The letter ї can also be stored in two ways."""
@@ -238,11 +237,11 @@ class LibraryTest(CatalogTestCase):
             "\u0457жак",
         ):
             with self.subTest(query=query):
-                self.assertEqual(self.client.get(reverse("library"), {"q": query}).context["page"].paginator.count, 1)
+                self.assertEqual(len(self.titles(q=query)), 1)
 
     def titles(self, **params):
         """What the library page lists, in order."""
-        return [entry.book.title for entry in self.client.get(reverse("library"), params).context["page"]]
+        return [entry.book.title for entry in self.client.get(reverse("library"), params).context["entries"]]
 
     def test_sorting(self):
         """Both alphabets, whatever the case, and authors by their surname."""
@@ -257,6 +256,25 @@ class LibraryTest(CatalogTestCase):
         self.assertEqual(self.titles(sort="nonsense"), self.titles())
         self.assertEqual(self.titles(sort="title"), ["Apple", "zebra", "Зірка", "Їжак"])
         self.assertEqual(self.titles(sort="author"), ["Apple", "zebra", "Зірка", "Їжак"])
+
+    def test_sorting_the_way_people_expect(self):
+        """Volumes by number, "The" ignored, and authors with the same surname apart."""
+        for title, author in (
+            ("Saga, Vol. 10", "Іван Франко"),
+            ("THE Saga, Vol. 2", "Андрій Франко"),
+            ("Theory", "Іван Франко"),
+            ("Saga, Vol. 1", "Іван Франко"),
+        ):
+            self.give(self.ann, title=title, authors=[author])
+        self.assertEqual(self.titles(sort="title"), ["Saga, Vol. 1", "THE Saga, Vol. 2", "Saga, Vol. 10", "Theory"])
+        self.assertEqual(self.titles(sort="author"), ["THE Saga, Vol. 2", "Saga, Vol. 1", "Saga, Vol. 10", "Theory"])
+
+    def test_search_by_genre(self):
+        """As Google names it."""
+        genre = {"google_books": {"volumeInfo": {"categories": ["Comics & Graphic Novels"]}}}
+        self.give(self.ann, title="Death Note", api_data=genre)
+        self.give(self.ann, title="Budmo!", api_data={"google_books": {"volumeInfo": {"description": "No comics"}}})
+        self.assertEqual(self.titles(q="comics"), ["Death Note"])
 
     def test_search_the_way_people_type(self):
         """Initials with or without dots, and title and subtitle as our own pages write them."""

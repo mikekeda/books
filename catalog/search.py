@@ -11,23 +11,29 @@ from catalog.isbn import normalize_isbn
 # Ukrainian and English titles are printed with any of these, and phones type yet another one.
 APOSTROPHES = "\u2019\u02bc\u2018\u0060\u00b4"
 
-# Orders both alphabets properly and ignores case, whatever the database's own rules are.
-ALPHABETICAL = "und-x-icu"
-_TITLE = Collate("book__title", ALPHABETICAL)
+# Orders both alphabets properly, ignores case and puts volume 2 before volume 10. A migration creates it.
+ALPHABETICAL = "natural_order"
+_WITHOUT_THE = Func("book__title", Value("(?i)^the "), Value(""), function="regexp_replace", output_field=TextField())
+_TITLE = Collate(_WITHOUT_THE, ALPHABETICAL)
 _SURNAME = Func(Trim("book__authors__0"), Value(" "), Value(-1), function="split_part", output_field=TextField())
+_AUTHOR = Collate("book__authors__0", ALPHABETICAL)
 
 # What the address says: what the page says, and the order.
 SORTS = {
     "added": ("Recently added", ("-added_at", "-pk")),
     "title": ("Title", (_TITLE, "-pk")),
-    "author": ("Author's surname", (Collate(_SURNAME, ALPHABETICAL).asc(nulls_last=True), _TITLE, "-pk")),
+    "author": (
+        "Author's surname",
+        (Collate(_SURNAME, ALPHABETICAL).asc(nulls_last=True), _AUTHOR, _TITLE, "-pk"),
+    ),
 }
 
 
 def _searchable_text() -> Func:
-    """Title, subtitle and authors as one text with uniform letters and apostrophes, and with "J. R. R." as "JRR"."""
+    """All that is searched as one text, with uniform letters and apostrophes, and with "J. R. R." as "JRR"."""
     authors = Func(F("book__authors"), Value(" "), function="array_to_string", output_field=TextField())
-    parts = (Value(" "), F("book__title"), F("book__subtitle"), authors)
+    genre = F("book__api_data__google_books__volumeInfo__categories")  # Such as ["Cooking"].
+    parts = (Value(" "), F("book__title"), F("book__subtitle"), authors, genre)
     text = Func(*parts, function="concat_ws", output_field=TextField())
     composed = Func(text, function="normalize", output_field=TextField())
     straight = Value("'" * len(APOSTROPHES))

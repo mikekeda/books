@@ -7,7 +7,6 @@ that no online catalog knows, or change one.
 """
 
 from django.contrib import messages
-from django.core.paginator import Paginator
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,8 +17,6 @@ from catalog.isbn import normalize_isbn
 from catalog.models import LibraryEntry
 from catalog.search import SORTS, search
 from catalog.services import ask_unavailable_sources, find_book
-
-BOOKS_PER_PAGE = 60
 
 
 def _own_entry(request: HttpRequest, book_id: int) -> LibraryEntry:
@@ -39,9 +36,8 @@ def library(request: HttpRequest) -> HttpResponse:
     if request.GET.get("sort") in SORTS:
         request.session["sort"] = request.GET["sort"]
     sort = request.session.get("sort", "added")
-    page = Paginator(entries.order_by(*SORTS[sort][1]), BOOKS_PER_PAGE).get_page(request.GET.get("page"))
     context = {
-        "page": page,
+        "entries": entries.order_by(*SORTS[sort][1]),
         "query": query,
         "total": total,
         "sort": sort,
