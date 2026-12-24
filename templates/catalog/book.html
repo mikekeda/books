@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ entry.book.title }}{% endblock %}
+{% block content %}
+{% with book=entry.book %}
+<article class="book" data-isbn="{{ book.isbn|default:"" }}">
+  {% if book.cover_src %}<img class="cover" src="{{ book.cover_src }}" alt="Cover of {{ book.title }}">{% endif %}
+  <div class="about">
+    <h1>{{ book.full_title }}</h1>
+    {% if book.authors %}<p>{{ book.authors|join:", " }}</p>{% endif %}
+    {% if book.details %}<p class="muted">{{ book.details }}</p>{% endif %}
+    <p class="muted">{% if book.isbn %}ISBN {{ book.isbn }} · {% endif %}Added {{ entry.added_at|date:"j F Y" }}</p>
+    {% if book.google_url %}<p class="muted">Powered by Google · <a href="{{ book.google_url }}" target="_blank" rel="noopener">View on Google Books</a></p>{% endif %}
+    {% if book.warning %}<p class="warning">{{ book.warning }} Please compare them with your book.</p>{% endif %}
+
+    <div class="actions">
+      {% if book.warning %}
+      <form method="post" action="{% url 'confirm_book' book.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="primary">Details are right</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{% url 'change_cover' book.pk %}" enctype="multipart/form-data" id="cover-form"{% if book.is_incomplete %} data-complete-url="{% url 'complete_book' book.pk %}"{% endif %}>
+        {% csrf_token %}
+        <input type="file" name="photo" id="photo" class="visually-hidden" accept="image/*" required>
+        <label class="button{% if not book.cover_src and not book.warning %} primary{% endif %}" for="photo" id="photo-label">{% if book.cover_src %}Change cover{% else %}Add a cover photo{% endif %}</label>
+        <noscript><button type="submit">Upload photo</button></noscript>
+      </form>
+      <a class="button" href="{% url 'edit_book' book.pk %}">Edit details</a>
+      <form method="post" action="{% url 'remove_book' book.pk %}" id="remove-form" data-confirm="Remove “{{ book.title }}” from your books?{% if not book.isbn %} It has no ISBN, so you would have to type it in again.{% endif %}">
+        {% csrf_token %}
+        <button type="submit" class="danger">Remove from my books</button>
+      </form>
+    </div>
+  </div>
+</article>
+{% endwith %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'catalog/book.js' %}"></script>{% endblock %}

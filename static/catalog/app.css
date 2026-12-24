@@ -1,0 +1,638 @@
+:root {
+  --bg: #f7f5f0;
+  --panel: #fff;
+  --text: #22201c;
+  --muted: #6b665d;
+  --line: #d9d4c9;
+  --field-line: #8c8577;
+  --accent: #1f5f4a;
+  --accent-text: #fff;
+  --warning: #8a4b00;
+  --danger: #a3261c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171613;
+    --panel: #23211d;
+    --text: #f0ede6;
+    --muted: #a8a296;
+    --line: #3b382f;
+    --field-line: #7d7768;
+    --accent: #7cc4a8;
+    --accent-text: #10241c;
+    --warning: #f0b76a;
+    --danger: #ff9b8f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  /* 17px by default. At least 16px, or Safari zooms in on fields. */
+  font: 1.0625rem/1.45 system-ui, sans-serif;
+}
+
+/* Keeps fields that get the focus clear of the tabs. */
+html {
+  scroll-padding: 4.5rem 0 6rem;
+  /* Stops iPhones from enlarging some of the text when held sideways. */
+  -webkit-text-size-adjust: 100%;
+}
+
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+  /* The space at the bottom keeps the last line clear of the tabs. */
+  padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(6rem + env(safe-area-inset-bottom));
+}
+
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.6rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--accent);
+}
+
+p {
+  margin: 0.35rem 0;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.warning {
+  color: var(--warning);
+  font-size: 0.9rem;
+}
+
+/* Tall enough for a thumb. */
+a.warning {
+  display: inline-block;
+  padding: 0.75rem 0;
+}
+
+.viewfinder {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+
+.viewfinder video {
+  display: block;
+  width: 100%;
+  max-height: 55vh;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.guide {
+  position: absolute;
+  inset: 22% 12%;
+  border: 3px solid #fff;
+  border-radius: 10px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 35%);
+}
+
+.guide.hit {
+  animation: hit 0.7s;
+}
+
+@keyframes hit {
+  0%,
+  60% {
+    border-color: #3ddc84;
+    background: rgb(61 220 132 / 30%);
+  }
+}
+
+#status {
+  min-height: 1.5em;
+  margin: 0.75rem 0;
+}
+
+.actions {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.row > * {
+  flex: 1;
+  min-width: 0;
+}
+
+button,
+.button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+button + a.button {
+  margin-top: 0.6rem;
+}
+
+p + .button,
+p + .actions {
+  margin-top: 1rem;
+}
+
+@media (hover: hover) {
+  :is(button, .button, .scan-actions a):hover {
+    box-shadow: inset 0 0 0 99px rgb(128 128 128 / 12%);
+  }
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+:focus-visible,
+.visually-hidden:focus-visible + .button,
+.button:has(+ .visually-hidden:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+form {
+  margin: 1.25rem 0;
+}
+
+form label {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+input:not([type="file"], [type="hidden"]),
+select,
+textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+}
+
+input:disabled {
+  color: var(--muted);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--danger) !important;
+}
+
+.field {
+  margin-bottom: 1rem;
+}
+
+.field ul,
+.message ul {
+  margin: 0.35rem 0;
+  padding-left: 1.2rem;
+}
+
+.field > .muted {
+  margin-top: 0.35rem;
+}
+
+.errorlist {
+  color: var(--danger);
+}
+
+.field .errorlist,
+.message .errorlist {
+  padding: 0;
+  list-style: none;
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0 0 0.75rem;
+}
+
+.toolbar h1 {
+  margin: 0;
+  overflow-wrap: normal;
+}
+
+.toolbar h1 .muted {
+  white-space: nowrap;
+}
+
+.toolbar [type="search"] {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.book {
+  display: grid;
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.about {
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+}
+
+.about > * {
+  margin: 0;
+}
+
+/* The usual shape of a cover is reserved, so that buttons don't move when it loads. */
+.cover {
+  width: min(12rem, 60%);
+  aspect-ratio: auto 2 / 3;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+}
+
+.message {
+  margin: 0 0 1rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+}
+
+.message.error {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 1.25rem 0.9rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid a {
+  display: grid;
+  gap: 0.2rem;
+  color: inherit;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.grid img,
+.no-cover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 0.25rem;
+  border-radius: 6px;
+  background: var(--panel);
+  object-fit: cover;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 25%);
+}
+
+.no-cover {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+.grid strong,
+.grid .muted {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.actions form,
+.actions label {
+  margin: 0;
+}
+
+#typed button {
+  flex: 0 0 6rem;
+}
+
+.tabs {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabs a {
+  flex: 1;
+  padding: 1rem 0.5rem;
+  color: var(--muted);
+  text-align: center;
+  text-decoration: none;
+}
+
+.tabs a[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+#scans {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem 0.8rem;
+  align-items: start;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+
+.scan[data-state="added"] {
+  border-left-color: var(--accent);
+}
+
+.scan[data-state="check"] {
+  border-left-color: var(--warning);
+}
+
+.scan[data-state="error"] {
+  border-left-color: var(--danger);
+}
+
+/* The size is fixed, so that buttons don't move while covers load. */
+.thumb {
+  width: 3.2rem;
+  height: 4.8rem;
+}
+
+.thumb:has(img[hidden]) {
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.scan > div:not(.scan-actions) {
+  display: grid;
+  grid-column: 2;
+  gap: 0.15rem;
+}
+
+.scan .note {
+  font-size: 0.9rem;
+}
+
+.scan[data-state="check"] .note {
+  color: var(--warning);
+}
+
+.scan[data-state="error"] .note {
+  color: var(--danger);
+}
+
+.pages {
+  align-items: center;
+}
+
+.pages .muted {
+  text-align: center;
+}
+
+.scan .google {
+  font-size: 0.8rem;
+}
+
+.scan-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.6rem;
+}
+
+.scan[data-state="busy"] .scan-actions {
+  min-height: 44px;
+}
+
+.scan-actions > * {
+  flex: 1;
+  min-height: 44px;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+}
+
+details {
+  margin: 1.25rem 0;
+}
+
+summary {
+  padding: 0.8rem 0;
+  cursor: pointer;
+}
+
+details > .button {
+  margin-top: 0.6rem;
+}
+
+/* Tablets and computers: for browsing, so use the width. */
+@media (min-width: 48rem) {
+  main {
+    max-width: 90rem;
+    padding: 2rem max(1.5rem, env(safe-area-inset-right)) 3rem max(1.5rem, env(safe-area-inset-left));
+  }
+
+  .narrow,
+  main:has(> .narrow) > .message {
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+
+  .book-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1rem;
+    align-items: end;
+  }
+
+  .book-form .field:has(#id_title, #id_subtitle, #id_authors) {
+    grid-column: 1 / -1;
+  }
+
+  .book-form button + a.button {
+    margin-top: 0;
+  }
+
+  .scan {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .scan-actions {
+    grid-row: 1;
+    grid-column: 3;
+    align-self: center;
+  }
+
+  .scan-actions > * {
+    flex: none;
+    width: auto;
+    padding-inline: 1rem;
+  }
+
+  .tabs {
+    position: sticky;
+    z-index: 1;
+    inset: 0 0 auto;
+    gap: 2rem;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+    /* Lines the links up with the content below. */
+    padding: env(safe-area-inset-top) max(1.5rem, env(safe-area-inset-right), calc(50% - 43.5rem)) 0
+      max(1.5rem, env(safe-area-inset-left), calc(50% - 43.5rem));
+  }
+
+  .tabs a {
+    flex: none;
+    padding-inline: 0;
+  }
+
+  .tabs a:last-child {
+    margin-left: auto;
+  }
+
+  .toolbar {
+    grid-template-columns: auto minmax(12rem, 28rem) auto;
+    gap: 1.25rem;
+    justify-content: space-between;
+  }
+
+  .toolbar [type="search"] {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 1.75rem 1.5rem;
+  }
+
+  .grid a {
+    font-size: 0.95rem;
+  }
+
+  .grid a:hover strong {
+    text-decoration: underline;
+  }
+
+  .pages {
+    justify-content: center;
+  }
+
+  .pages > .button {
+    flex: 0 0 10rem;
+  }
+
+  .pages > .muted {
+    flex: none;
+  }
+
+  .book:has(> .cover) {
+    grid-template-columns: 18rem 1fr;
+    gap: 2.5rem;
+  }
+
+  .cover {
+    width: 100%;
+  }
+
+  .about .actions {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+  }
+
+  .about .actions .button,
+  .about .actions button {
+    width: auto;
+  }
+}

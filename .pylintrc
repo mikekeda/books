@@ -1,0 +1,17 @@
+[MASTER]
+ignore=migrations
+load-plugins=pylint_django
+django-settings-module=books.settings
+
+[MESSAGES CONTROL]
+# Protected members, unused arguments, bare except, many parent classes: off as in the other apps.
+disable=W0212,W0613,W0702,R0901
+
+[FORMAT]
+max-line-length=120
+
+[DESIGN]
+min-public-methods=0
+
+[SIMILARITIES]
+min-similarity-lines=6

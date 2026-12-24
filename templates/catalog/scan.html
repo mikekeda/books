@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Add books{% endblock %}
+{% block content %}
+<div id="scanner" class="narrow" data-scan-url="{% url 'scan_isbn' %}" data-login-url="{% url 'login' %}?next={% url 'scan' %}" data-wasm-url="{% static 'catalog/vendor/zxing_reader-3.1.9.wasm' %}">
+  {% csrf_token %}
+  <h1>Add books</h1>
+
+  <section class="viewfinder" id="viewfinder" hidden>
+    <video id="video" playsinline muted></video>
+    <div class="guide" id="guide" aria-hidden="true"></div>
+  </section>
+
+  <p id="status" role="status">Point the camera at the barcode on the back cover. Books are added right away.</p>
+
+  <p id="problems" class="errorlist" role="alert" hidden></p>
+
+  <button type="button" id="start" class="button primary">Start camera</button>
+  <button type="button" id="stop" hidden>Stop camera</button>
+
+  <details id="other-ways"{% if isbn %} open{% endif %}>
+    <summary>Barcode won't scan?</summary>
+    <form id="typed">
+      <label for="isbn">Type the ISBN</label>
+      <p id="typed-error" class="errorlist" role="alert" hidden></p>
+      <div class="row">
+        <input type="text" id="isbn" value="{{ isbn }}" autocomplete="off" autocapitalize="characters" placeholder="978…" required>
+        <button type="submit">Add</button>
+      </div>
+    </form>
+    <input type="file" id="photo" class="visually-hidden" accept="image/*" capture="environment">
+    <label class="button" for="photo">Take a photo of the barcode</label>
+    <a class="button" href="{% url 'new_book' %}">Add a book by hand</a>
+  </details>
+
+  <ol id="scans" aria-live="polite" aria-label="Books scanned just now"></ol>
+</div>
+
+<template id="scan-row">
+  <li class="scan">
+    <span class="thumb"><img alt="" hidden></span>
+    <div>
+      <strong class="title"></strong>
+      <span class="note"></span>
+      <a class="google muted" target="_blank" rel="noopener" hidden>Powered by Google · View on Google Books</a>
+    </div>
+    <div class="scan-actions">
+      <a class="link" hidden></a>
+      <button type="button" class="act" hidden></button>
+    </div>
+  </li>
+</template>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'catalog/vendor/barcode-detector-3.2.6.js' %}"></script>
+<script src="{% static 'catalog/scan.js' %}"></script>
+{% endblock %}

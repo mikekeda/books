@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Account</h1>
+  <p>Logged in as <strong>{{ user.username }}</strong></p>
+  <div class="actions">
+    <a class="button" href="{% url 'password' %}">Change password</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+{% if total %}
+<form method="get" role="search" class="toolbar" id="toolbar">
+  <h1>My books <span class="muted">{% if query or only_doubtful %}{{ page.paginator.count }} of {% endif %}{{ total }}</span></h1>
+  <input type="search" name="q" value="{{ query }}" placeholder="Title, author or ISBN" aria-label="Search my books">
+  <select name="sort" id="sort" aria-label="Sort by">
+    {% for name, label in sorts %}<option value="{{ name }}"{% if name == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% if only_doubtful %}<input type="hidden" name="check" value="1">{% endif %}
+  <noscript><button type="submit">Show</button></noscript>
+</form>
+{% if only_doubtful and page.object_list %}
+<p>These may have wrong details. Compare them with the book. <a href="{% url 'library' %}">Show all books</a></p>
+{% elif doubtful_total and not query %}
+<p><a class="warning" href="?check=1">Needs checking ({{ doubtful_total }})</a></p>
+{% endif %}
+{% else %}
+<div class="narrow">
+  <h1>My books</h1>
+  <p>No books yet. Scan the barcode on the back of your first one.</p>
+  <a class="button primary" href="{% url 'scan' %}">Add a book</a>
+</div>
+{% endif %}
+
+{% if page.object_list %}
+<ul class="grid">
+  {% for entry in page %}
+  <li{% if entry.book.is_incomplete %} data-complete-url="{% url 'complete_book' entry.book_id %}"{% endif %}>
+    <a href="{% url 'book' entry.book_id %}">
+      {% if entry.book.cover_src %}
+      <img src="{{ entry.book.cover_src }}" alt="" loading="lazy" data-title="{{ entry.book.title|truncatechars:60 }}">
+      {% else %}
+      <span class="no-cover" aria-hidden="true">{{ entry.book.title|truncatechars:60 }}</span>
+      {% endif %}
+      <strong>{{ entry.book.title }}</strong>
+      <span class="muted">{{ entry.book.authors|join:", " }}</span>
+      {% if entry.book.needs_check %}<span class="warning">Needs checking</span>{% endif %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% if page.has_other_pages %}
+<div class="row pages">
+  {% if page.has_previous %}<a class="button" href="{% querystring page=page.previous_page_number %}">Previous</a>{% endif %}
+  <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="button" href="{% querystring page=page.next_page_number %}">Next</a>{% endif %}
+</div>
+{% endif %}
+{% elif query %}
+<p>Nothing found for “{{ query }}”. <a href="{% url 'library' %}">Show all books</a></p>
+{% elif only_doubtful %}
+<p>Nothing left to check. <a href="{% url 'library' %}">Show all books</a></p>
+{% endif %}
+{% csrf_token %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'catalog/library.js' %}"></script>{% endblock %}

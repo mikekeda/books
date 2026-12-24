@@ -1,0 +1,31 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171613" media="(prefers-color-scheme: dark)">
+  <title>{% block title %}My books{% endblock %}</title>
+  <link rel="manifest" href="{% static 'catalog/manifest.webmanifest' %}">
+  <link rel="icon" href="{% static 'catalog/icon-180.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'catalog/icon-180.png' %}">
+  <link rel="stylesheet" href="{% static 'catalog/app.css' %}">
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <nav class="tabs" aria-label="Main">
+    {% with here=request.resolver_match.url_name %}
+    <a href="{% url 'library' %}"{% if here == "library" %} aria-current="page"{% endif %}>My books</a>
+    <a href="{% url 'scan' %}"{% if here == "scan" %} aria-current="page"{% endif %}>Add books</a>
+    <a href="{% url 'account' %}"{% if here == "account" %} aria-current="page"{% endif %}>Account</a>
+    {% endwith %}
+  </nav>
+  {% endif %}
+  <main>
+    {% for message in messages %}<p class="message {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
