@@ -55,11 +55,18 @@ git, so copy them to the server by hand. In this order:
 
 1. **Repositories.** Bitbucket `voron-raven/books` with the same webhook as the others, GitHub `mikekeda/books` as the
    mirror. Push `main`.
-2. **Settings.** In `scripts/ansible-infrastructure`, add `books` to `apps.yml` and these keys to `metadata.tsv`:
-   `BOOKS_SECRET_KEY` (at least 50 random characters), `BOOKS_DB_NAME`, `BOOKS_DB_USER`, `BOOKS_DB_PASSWORD` and
-   `BOOKS_GOOGLE_BOOKS_API_KEY`. No `BOOKS_DEBUG`. Push them with `--tags load_metadata,instance_metadata`, which keeps
-   the other keys. Running `set-instance-metadata.sh` by hand without `-m` would **replace** the settings of all apps.
-   Use a second Google key for the server, restricted to the Books API and its address.
+2. **Settings**, in the VM's Oracle metadata: `BOOKS_SECRET_KEY` (at least 50 random characters), `BOOKS_DB_NAME`,
+   `BOOKS_DB_USER`, `BOOKS_DB_PASSWORD` and `BOOKS_GOOGLE_BOOKS_API_KEY`. No `BOOKS_DEBUG`. Use a second Google key for
+   the server, restricted to the Books API and its address. `oci compute instance update --metadata` **replaces** the
+   settings of all apps, so save the current ones first, and send them together with the new ones:
+
+   ```bash
+   (umask 077; oci compute instance get --instance-id <id> --query data.metadata > ~/vm-settings-before.json)
+   # Write the old and new settings to ~/vm-settings-new.json, and check that none is missing.
+   oci compute instance update --instance-id <id> --metadata "file://$HOME/vm-settings-new.json" --query 'data."lifecycle-state"'
+   ```
+
+   Both files hold the passwords of all apps. Delete them afterwards.
 3. **Database**, with `sudo -u postgres psql`. Jenkins tests in a database of its own:
 
    ```sql
@@ -97,14 +104,23 @@ git, so copy them to the server by hand. In this order:
    INSERT INTO repos (title, name, url, codacy, processes)
    VALUES ('Books', 'books', 'https://books.mkeda.me', '', '{t}');
    ```
-8. **Jenkins.** Copy the job `Jess_blog`, name it `Books`, keep its three `curl` calls to the dashboard, and replace the
-   rest. Step 1, the tests:
+8. **Jenkins.** Save the password of `build_books_admin` as a credential of the kind "Secret text" with the ID
+   `db-pass-books`. Copy the job `Jess_blog`, name it `Books`, and change:
+
+   - Repository: `git@ssh.bitbucket.org:voron-raven/books.git`. The `https` address only works for public repositories.
+   - Bindings: `db-pass-books` instead of `db-pass-jess`, and no `codacy-jess`.
+   - The two build steps. The two steps after the build stay as they are.
+
+   Step 1, the tests:
 
    ```bash
+   curl -X POST --header "Authorization: $ENDPOINT_AUTHORIZATION" https://admin.mkeda.me/api/build/$JOB_NAME/$BUILD_NUMBER/STARTED
+
    export BOOKS_DEBUG="True"
    export BOOKS_DB_NAME="build_books"
    export BOOKS_DB_USER="build_books_admin"
-   export BOOKS_DB_PASSWORD="…"
+   export BOOKS_DB_PASSWORD="$BUILD_DB_PASSWORD"
+
    [ -d env ] || python3.13 -m venv env
    . env/bin/activate
    pip install -r requirements.txt
