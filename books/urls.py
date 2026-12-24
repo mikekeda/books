@@ -6,7 +6,8 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.staticfiles.views import serve
-from django.urls import include, path, re_path, reverse_lazy
+from django.urls import include, path, reverse_lazy
+from django.views.static import serve as serve_media
 
 from accounts.forms import LoginForm, SignUpForm
 from accounts.views import ChangePassword, account
@@ -29,6 +30,6 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
-    # nginx serves these in production. The login page needs its styles before anyone is logged in.
-    urlpatterns.append(re_path(r"^static/(?P<path>.*)$", login_not_required(serve)))
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    # nginx serves these in production, also to visitors.
+    urlpatterns += static(settings.STATIC_URL, login_not_required(serve))
+    urlpatterns += static(settings.MEDIA_URL, login_not_required(serve_media), document_root=settings.MEDIA_ROOT)

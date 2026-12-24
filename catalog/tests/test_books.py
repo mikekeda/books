@@ -150,19 +150,19 @@ class ScanTest(CatalogTestCase):
             self.assertIn("No author", self.scan().json()["book"]["warning"])
 
     def test_google_credit_is_shown(self):
-        """On the scan page and on the book's own page, but not for books from elsewhere."""
+        """On the scan page and on the book's own page, but not for books that Google doesn't know."""
         with override_settings(GOOGLE_BOOKS_API_KEY="test-key"), fake_catalogs(google=[GOOGLE]):
             self.assertEqual(self.scan().json()["book"]["google_url"], "https://books.google.com/books?id=abc")
         book = self.ann.entries.get().book
-        self.assertContains(self.client.get(reverse("book", args=[book.pk])), "Powered by Google")
+        self.assertContains(self.client.get(reverse("book", args=[book.isbn])), "Powered by Google")
         other = self.give(self.ann)
-        self.assertNotContains(self.client.get(reverse("book", args=[other.pk])), "Powered by Google")
+        self.assertNotContains(self.client.get(reverse("book", args=[other.isbn])), "Powered by Google")
 
     def test_description(self):
         """With the link to Google even if the other details came from elsewhere."""
         google = {"id": "abc", "volumeInfo": {"description": "<b> A story"}}
         book = self.give(self.ann, api_data={"google_books": google})
-        page = self.client.get(reverse("book", args=[book.pk]))
+        page = self.client.get(reverse("book", args=[book.isbn]))
         self.assertContains(page, "&lt;b&gt; A story")
         self.assertContains(page, "https://books.google.com/books?id=abc")
 
@@ -191,10 +191,10 @@ class LibraryTest(CatalogTestCase):
         """Pages come back after the login. Addresses that only accept forms don't, because they'd show an error."""
         book = self.give(self.ann)
         self.client.logout()
-        for page in (reverse("scan"), reverse("password"), reverse("book", args=[book.pk])):
+        for page in (reverse("scan"), reverse("password")):
             self.assertRedirects(self.client.get(page), f"{reverse('login')}?next={page}")
-        for name in ("undo_scan", "complete_book", "remove_book"):
-            self.assertRedirects(self.client.post(reverse(name, args=[book.pk])), reverse("login"))
+        for name in ("add_book", "undo_scan", "complete_book", "remove_book"):
+            self.assertRedirects(self.client.post(reverse(name, args=[book.isbn])), reverse("login"))
         self.assertRedirects(self.scan(), reverse("login"))
         self.assertEqual(self.client.get(reverse("login")).status_code, 200)
         self.assertEqual(LibraryEntry.objects.count(), 1)
@@ -202,7 +202,7 @@ class LibraryTest(CatalogTestCase):
     def test_homepage(self):
         """Visitors see what the app is at the address where users see their books."""
         book = self.give(self.ann)
-        self.assertContains(self.client.get(reverse("library")), book.title)
+        self.assertContains(self.client.get(reverse("library")), f'href="{reverse("book", args=[book.isbn])}"')
         self.client.logout()
         page = self.client.get(reverse("library"))
         self.assertContains(page, reverse("signup"))
@@ -210,20 +210,39 @@ class LibraryTest(CatalogTestCase):
         self.assertEqual(self.client.head(reverse("library")).status_code, 200)
 
     def test_other_libraries_are_out_of_reach(self):
-        """Ann can't see, change or remove what only Bob has."""
+        """Ann can't find, change or remove what only Bob has."""
         book = self.give(self.bob, title="Bob's secret book")
         self.assertNotContains(self.client.get(reverse("library")), "secret")
         self.assertNotContains(self.client.get(reverse("library"), {"q": "secret"}), "Bob&#x27;s")
-        self.assertEqual(self.client.get(reverse("book", args=[book.pk])).status_code, 404)
         for name in ("undo_scan", "complete_book", "remove_book"):
-            self.assertEqual(self.client.post(reverse(name, args=[book.pk])).status_code, 404)
+            self.assertEqual(self.client.post(reverse(name, args=[book.isbn])).status_code, 404)
         self.assertTrue(LibraryEntry.objects.filter(user=self.bob, book=book).exists())
+
+    def test_shared_link(self):
+        """Everybody can open it, and add the book after logging in."""
+        book = self.give(self.bob, title="Clean Code", cover="covers/a.jpg")
+        address = reverse("book", args=[book.isbn])
+        add = reverse("add_book", args=[book.isbn])
+        form = rf'<form method="post" action="{add}">\s*<input type="hidden" name="csrfmiddlewaretoken"'
+        self.assertRegex(self.client.get(address).content.decode(), form)
+        self.assertEqual(self.client.get(add).status_code, 405)
+        for _ in range(2):
+            self.assertRedirects(self.client.post(add), address)
+        self.assertEqual((self.ann.entries.get().book, self.bob.entries.count()), (book, 1))
+        self.assertContains(self.client.get(address), "Remove from my books")
+
+        self.client.logout()
+        page = self.client.get(address)
+        self.assertContains(page, f'name="next" value="{address}"')
+        self.assertContains(page, 'content="http://testserver/media/covers/a.jpg"')
+        LibraryEntry.objects.all().delete()
+        self.assertEqual(self.client.get(address).content, page.content, "The page tells whether anybody has the book.")
 
     def test_remove(self):
         """It leaves the other library and the shared details alone."""
         book = self.give(self.bob, isbn=ISBN)
         self.scan()
-        self.assertRedirects(self.client.post(reverse("remove_book", args=[book.pk])), reverse("library"))
+        self.assertRedirects(self.client.post(reverse("remove_book", args=[book.isbn])), reverse("library"))
         self.assertEqual((self.ann.entries.count(), self.bob.entries.count()), (0, 1))
 
     def test_search(self):
@@ -328,7 +347,7 @@ class LibraryTest(CatalogTestCase):
         """Pages that no other test opens."""
         self.assertContains(self.client.get(reverse("scan")), "Type the ISBN")
         self.assertContains(self.client.get(reverse("account")), "ann")
-        self.assertContains(self.client.get("/books/999/"), "no longer in your books", status_code=404)
+        self.assertContains(self.client.get(f"/books/{ISBN}/"), "find this page or book", status_code=404)
 
     def test_password_change_is_confirmed(self):
         """Django's own view says nothing."""
@@ -363,7 +382,7 @@ class CoverTest(CatalogTestCase):
 
     def keep_cover(self, book):
         """What the pages request in the background."""
-        response = self.client.post(reverse("complete_book", args=[book.pk]))
+        response = self.client.post(reverse("complete_book", args=[book.isbn]))
         book.refresh_from_db()
         return response.json()["complete"]
 
@@ -372,7 +391,7 @@ class CoverTest(CatalogTestCase):
         with fake_catalogs(edition=EDITION):
             book = self.scan().json()["book"]
         self.assertEqual(book["cover"], EDITION["cover"]["large"])
-        self.assertEqual(book["complete_url"], reverse("complete_book", args=[Book.objects.get().pk]))
+        self.assertEqual(book["complete_url"], reverse("complete_book", args=[Book.objects.get().isbn]))
         self.download.assert_not_called()
 
     def test_online_cover_is_copied(self):
@@ -380,13 +399,13 @@ class CoverTest(CatalogTestCase):
         book = self.give(self.ann, isbn=ISBN, cover_url=EDITION["cover"]["large"])
         self.assertFalse(self.keep_cover(book))
         self.assertEqual(book.cover_src, EDITION["cover"]["large"])
-        self.assertContains(self.client.get(reverse("book", args=[book.pk])), "data-complete-url")
+        self.assertContains(self.client.get(reverse("book", args=[book.isbn])), "data-complete-url")
 
         self.download.side_effect = None
         self.download.return_value = picture()
         self.assertTrue(self.keep_cover(book))
         self.assertTrue(book.cover_src.startswith("/media/covers/"))
-        self.assertNotContains(self.client.get(reverse("book", args=[book.pk])), "data-complete-url")
+        self.assertNotContains(self.client.get(reverse("book", args=[book.isbn])), "data-complete-url")
         self.download.reset_mock()
         self.keep_cover(book)
         self.download.assert_not_called()

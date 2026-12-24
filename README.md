@@ -11,9 +11,11 @@ cover. On a computer, browse, search and sort them.
   check" in `/admin/`.
 - If an online catalog doesn't answer, the book is added with what the others know. Opening it, or the library, asks
   again later and fills the gaps.
-- Everything but the homepage needs a login. Anybody can create an account with an email address, which is also the
-  login. The link in the email confirms the address and lets the user choose a password. A forgotten password works the
-  same way, so accounts made in `/admin/` need an email address too.
+- The page of a book has its ISBN in the address and can be shared: everybody can open it, and add the book after
+  logging in. It never tells who else has the book. An ISBN that nobody has added yet is "not found".
+- Everything but the homepage and those pages needs a login. Anybody can create an account with an email address, which
+  is also the login. The link in the email confirms the address and lets the user choose a password. A forgotten
+  password works the same way, so accounts made in `/admin/` need an email address too.
 
 ## Set up
 

@@ -21,8 +21,8 @@
 {% if entries %}
 <ul class="grid">
   {% for entry in entries %}
-  <li{% if entry.book.is_incomplete %} data-complete-url="{% url 'complete_book' entry.book_id %}"{% endif %}>
-    <a href="{% url 'book' entry.book_id %}">
+  <li{% if entry.book.is_incomplete %} data-complete-url="{% url 'complete_book' entry.book.isbn %}"{% endif %}>
+    <a href="{% url 'book' entry.book.isbn %}">
       {% if entry.book.cover_src %}
       <img src="{{ entry.book.cover_src }}" alt="" loading="lazy" data-title="{{ entry.book.title|truncatechars:60 }}">
       {% else %}

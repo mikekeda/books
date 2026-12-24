@@ -1,21 +1,38 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}{{ entry.book.title }}{% endblock %}
+{% block title %}{{ book.title }}{% endblock %}
+{% block preview %}
+  <meta property="og:title" content="{{ book.full_title }}">
+  {% if book.authors %}<meta property="og:description" content="{{ book.authors|join:", " }}">{% endif %}
+  {% if book.cover_src %}<meta property="og:image" content="{{ cover_address }}">{% endif %}
+{% endblock %}
 {% block content %}
-{% with book=entry.book google=entry.book.api_data.google_books %}
-<article class="book"{% if book.is_incomplete %} data-complete-url="{% url 'complete_book' book.pk %}"{% endif %}>
+{% with google=book.api_data.google_books %}
+<article class="book"{% if entry and book.is_incomplete %} data-complete-url="{% url 'complete_book' book.isbn %}"{% endif %}>
   {% if book.cover_src %}<img class="cover" src="{{ book.cover_src }}" alt="Cover of {{ book.title }}">{% endif %}
   <div class="about">
     <h1>{{ book.full_title }}</h1>
     {% if book.authors %}<p>{{ book.authors|join:", " }}</p>{% endif %}
     {% if book.details %}<p class="muted">{{ book.details }}</p>{% endif %}
-    <p class="muted">ISBN {{ book.isbn }} · Added {{ entry.added_at|date:"j F Y" }}</p>
+    <p class="muted">ISBN {{ book.isbn }}{% if entry %} · Added {{ entry.added_at|date:"j F Y" }}{% endif %}</p>
     {% if book.warning %}<p class="warning">{{ book.warning }}</p>{% endif %}
 
-    <form method="post" action="{% url 'remove_book' book.pk %}" id="remove-form" data-confirm="Remove “{{ book.title }}” from your books?">
+    {% if entry %}
+    <form method="post" action="{% url 'remove_book' book.isbn %}" id="remove-form" data-confirm="Remove “{{ book.title }}” from your books?">
       {% csrf_token %}
       <button type="submit" class="danger">Remove from my books</button>
     </form>
+    {% elif user.is_authenticated %}
+    <form method="post" action="{% url 'add_book' book.isbn %}">
+      {% csrf_token %}
+      <button type="submit" class="primary">Add to my books</button>
+    </form>
+    {% else %}
+    <form action="{% url 'login' %}">
+      <button type="submit" name="next" value="{{ request.path }}" class="primary">Log in to add to my books</button>
+    </form>
+    <p><a href="{% url 'library' %}">Books: scan your home library</a></p>
+    {% endif %}
 
     {% if google.volumeInfo.description %}<p>{{ google.volumeInfo.description }}</p>{% endif %}
     {% if google.id %}<p class="muted">Powered by Google · <a href="https://books.google.com/books?id={{ google.id }}" target="_blank" rel="noopener">View on Google Books</a></p>{% endif %}
