@@ -1,5 +1,6 @@
 """Finding books: in our own catalog first, online only if we don't have them."""
 
+import logging
 from dataclasses import asdict
 from datetime import timedelta
 
@@ -9,6 +10,8 @@ from catalog.lookup import Record, lookup
 from catalog.models import Book
 
 ASK_AGAIN_AFTER = timedelta(minutes=10)
+
+logger = logging.getLogger(__name__)
 
 
 def _details(record: Record) -> dict:
@@ -32,6 +35,8 @@ def find_book(isbn: str) -> tuple[Book | None, list[str]]:
         }
         # The lookup took a while. If somebody else added the book in the meantime, theirs stays.
         book, _ = Book.objects.get_or_create(isbn=isbn, defaults={**_details(result.record), **answers})
+    elif not result.unavailable:
+        logger.warning("No online catalog knows %s. An admin can add it.", isbn)
     return book, result.unavailable
 
 

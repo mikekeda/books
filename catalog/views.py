@@ -1,7 +1,7 @@
 """
 Views for the catalog app.
 
-The LoginRequired middleware asks for a login on every page but the homepage and the pages of books, which can be
+The LoginRequired middleware asks for a login on every page here but the homepage and the pages of books, which can be
 shared. Each view only ever touches the library of the user who is logged in: apart from adding books, every change
 goes through _own_entry(). Only the admin can add a book that no online catalog knows, or change one.
 """
@@ -135,4 +135,4 @@ def remove_book(request: HttpRequest, isbn: str) -> HttpResponse:
     entry = _own_entry(request, isbn)
     entry.delete()
     messages.success(request, f"Removed “{entry.book.title}”.")
-    return redirect("library")
+    return redirect("book", isbn)

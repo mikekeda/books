@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Privacy{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Privacy</h1>
+  <p><a href="{% url 'library' %}">Books</a> is a free hobby project run by one person.</p>
+  <ul>
+    <li><strong>What we keep:</strong> your email address (even if you never open the link we send), your password in scrambled form, when you signed up and last logged in, your books and when you added them. Other users can't see your library. The admin can.</li>
+    <li><strong>Photos</strong> of barcodes stay on your phone.</li>
+    <li><strong>Cookies</strong> only make the app work, such as keeping you logged in. There are no ads and no tracking.</li>
+    <li><strong>Server logs</strong> keep your IP address and the pages you opened for 14 days.</li>
+    <li><strong>Other services:</strong> Mailgun in the USA sends our emails, so it gets your address. We ask Open Library and Google Books about ISBNs, never about you. A new cover may load straight from them, so they can see your IP address.</li>
+    <li><strong>Where:</strong> on a server in Frankfurt, Germany. Backups are deleted after 36 days at most.</li>
+    <li><strong>Questions,</strong> or a text or cover that shouldn't be here? <a href="https://github.com/mikekeda/books/issues">Write to us on GitHub</a>. Everybody can read it, so leave out your email address.</li>
+    <li><strong>To delete your account,</strong> write there too, and tell us the day you signed up. We'll email you to check that it's you.</li>
+  </ul>
+</div>
+{% endblock %}

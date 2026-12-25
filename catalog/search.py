@@ -49,6 +49,7 @@ def search(entries: QuerySet, query: str) -> QuerySet:
     except ValueError:
         pass  # Not a complete ISBN, so these are words or the beginning of one.
 
+    query = re.sub(r"(?i)\bvolume\b", "vol", query)  # Titles have either, and "vol" finds both.
     query = unicodedata.normalize("NFC", query).translate(str.maketrans(APOSTROPHES, "'" * len(APOSTROPHES)))
     entries = entries.annotate(searchable=_searchable_text())
     for word in query.replace(".", "").split():

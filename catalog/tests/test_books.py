@@ -168,11 +168,13 @@ class ScanTest(CatalogTestCase):
 
     def test_missing_book(self):
         """Nothing is saved, and an outage is told apart from a book that doesn't exist."""
-        with fake_catalogs():
-            answer = self.scan().json()
-        self.assertEqual((answer["book"], answer["unavailable"]), (None, []))
-        with fake_catalogs(edition=requests.exceptions.ConnectionError()):
-            self.assertEqual(self.scan().json()["unavailable"], ["Open Library"])
+        with patch("catalog.services.logger") as logger:
+            with fake_catalogs():
+                answer = self.scan().json()
+            self.assertEqual((answer["book"], answer["unavailable"]), (None, []))
+            with fake_catalogs(edition=requests.exceptions.ConnectionError()):
+                self.assertEqual(self.scan().json()["unavailable"], ["Open Library"])
+        logger.warning.assert_called_once()  # Not for the outage.
         self.assertFalse(Book.objects.exists())
 
     def test_bad_isbn(self):
@@ -242,11 +244,14 @@ class LibraryTest(CatalogTestCase):
         """It leaves the other library and the shared details alone."""
         book = self.give(self.bob, isbn=ISBN)
         self.scan()
-        self.assertRedirects(self.client.post(reverse("remove_book", args=[book.isbn])), reverse("library"))
+        response = self.client.post(reverse("remove_book", args=[book.isbn]), follow=True)
+        self.assertRedirects(response, reverse("book", args=[book.isbn]))
+        self.assertContains(response, "Removed “")
         self.assertEqual((self.ann.entries.count(), self.bob.entries.count()), (0, 1))
 
     def test_search(self):
         """By title, author or ISBN, in any order and case, also in Ukrainian."""
+        self.give(self.ann, title="Solo Leveling, Vol. 2")
         self.give(self.ann, title="Гобіт, або Туди і звідти", authors=["Дж. Р. Р. Толкін"], isbn="9786176642145")
         self.give(self.ann, title="Clean Code", authors=["Robert C. Martin"], isbn=ISBN)
         for query, expected in (
@@ -258,7 +263,8 @@ class LibraryTest(CatalogTestCase):
             ("978 0 13 235088 4", ["Clean Code"]),
             ("martin гобіт", []),
             ("clean - code", ["Clean Code"]),
-            ("", ["Clean Code", "Гобіт, або Туди і звідти"]),
+            ("solo volume 2", ["Solo Leveling, Vol. 2"]),
+            ("", ["Clean Code", "Гобіт, або Туди і звідти", "Solo Leveling, Vol. 2"]),
         ):
             with self.subTest(query=query):
                 self.assertEqual(self.titles(q=query), expected)

@@ -151,7 +151,7 @@
           }
         } else if (isbn) {
           previous = isbn;
-        } else if (codes.length) {
+        } else if (codes.length && now - lastScan.seenAt > SAME_BOOK_PAUSE_MS) {
           setStatus(NOT_AN_ISBN);
         }
       }
@@ -163,7 +163,6 @@
     $("guide").classList.remove("hit");
     void $("guide").offsetWidth; // Restarts the animation.
     $("guide").classList.add("hit");
-    setStatus("Barcode read. Ready for the next book.");
   }
 
   // ---- Photo ----
@@ -188,19 +187,24 @@
     }
     if (mySession !== session) return;
     const isbn = codes.find(isIsbn);
-    if (isbn) {
-      setStatus("Barcode read.");
-      addByIsbn(isbn);
-    } else setStatus(codes.length ? NOT_AN_ISBN : "No barcode found. Move closer, avoid glare, or type the ISBN.");
+    if (isbn) addByIsbn(isbn);
+    else setStatus(codes.length ? NOT_AN_ISBN : "No barcode found. Move closer, avoid glare, or type the ISBN.");
   }
 
   // ---- The list of scanned books ----
+
+  // Repeats a row next to the camera, because the list is further down the page.
+  const say = (row) => {
+    setStatus(`${row.querySelector(".note").textContent} ${row.querySelector(".title").textContent}`);
+    lastScan.seenAt = performance.now(); // So that another barcode in view doesn't replace it at once.
+  };
 
   // Shows one scan. `link` and `action` are optional: {text, href} and {text, run}.
   function show(row, { title, note, state = "", cover = "", googleUrl = "", link = null, action = null }) {
     row.dataset.state = state;
     row.querySelector(".title").textContent = title;
     row.querySelector(".note").textContent = note;
+    say(row);
 
     const image = row.querySelector("img");
     image.hidden = !cover;
@@ -258,7 +262,7 @@
 
   async function addByIsbn(isbn) {
     const row = rowFor(isbn);
-    if (["busy", "added", "check"].includes(row.dataset.state)) return; // Added a moment ago, with Undo still there.
+    if (["busy", "added", "check"].includes(row.dataset.state)) return say(row); // Added a moment ago, with Undo still there.
     undone.delete(isbn);
     show(row, { title: isbn, note: "Looking it up…", state: "busy" });
 
@@ -274,6 +278,7 @@
       // Only a typed ISBN can be wrong. Give it back for correction.
       row.remove();
       rows.delete(isbn);
+      setStatus(stream ? AIM : "");
       $("typed-error").textContent = data.error;
       $("typed-error").hidden = false;
       if (!$("isbn").value) $("isbn").value = isbn;
@@ -300,10 +305,6 @@
       return;
     }
     if (book.complete_url) complete(book.complete_url);
-    const addAgain = () => {
-      setStatus(stream ? AIM : "");
-      return addByIsbn(isbn);
-    };
     const undo = async () => {
       try {
         const { ok } = await post(book.undo_url);
@@ -313,7 +314,7 @@
         return;
       }
       undone.add(isbn);
-      show(row, { ...common, note: "Removed.", action: { text: "Add again", run: addAgain } });
+      show(row, { ...common, note: "Removed.", action: { text: "Add again", run: () => addByIsbn(isbn) } });
     };
     show(row, {
       ...common,

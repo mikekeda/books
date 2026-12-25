@@ -1,6 +1,8 @@
 """Tests for signing up, logging in and forgotten passwords."""
 
 import re
+import time
+from unittest.mock import patch
 
 from django.core import mail
 from django.test import TestCase
@@ -35,6 +37,9 @@ class SignUpTest(TestCase):
 
         self.client.logout()
         self.assertContains(self.open_link(), "used already")
+        response = self.client.post(reverse("login"), {"username": "ann@example.com", "password": "wrong"})
+        self.assertContains(response, "<h1>Log in</h1>")
+        self.assertContains(response, "Wrong email or password.")
         response = self.client.post(
             reverse("login"), {"username": "Ann@example.com", "password": PASSWORD}, follow=True
         )
@@ -54,3 +59,30 @@ class SignUpTest(TestCase):
             self.ask("forgot", email)
             self.assertEqual((len(mail.outbox), User.objects.count()), (count, 1))
         self.assertContains(self.open_link(), "Choose a password")
+
+    def test_privacy(self):
+        """The note is open to everybody, and linked wherever somebody might look for it."""
+        self.assertContains(self.client.get(reverse("privacy")), "https://github.com/mikekeda/books/issues")
+        for page in ("library", "signup"):
+            self.assertContains(self.client.get(reverse(page)), reverse("privacy"))
+        self.client.force_login(User.objects.create_user("mike"))
+        self.assertContains(self.client.get(reverse("account")), reverse("privacy"))
+
+    def test_too_many_links(self):
+        """One address gets five links a day from both pages together. Others still get theirs."""
+        for page in ("signup", "signup", "signup", "forgot", "forgot"):
+            self.ask(page, "swamped@example.com")
+        hour = 60 * 60
+        for page, email, later in (
+            ("signup", "Swamped@example.com", 0),
+            ("forgot", "\u017fwamped@example.com", 0),  # An old kind of s, which Django takes for the usual one.
+            ("forgot", "swamped@example.com", 23 * hour),
+        ):
+            with self.subTest(email=email, later=later), patch("time.time", return_value=time.time() + later):
+                response = self.client.post(reverse(page), {"email": email})
+                self.assertContains(response, "No more links for this address today")
+        self.assertEqual(len(mail.outbox), 5)
+        self.ask("signup", "neighbour@example.com")
+        with patch("time.time", return_value=time.time() + 25 * hour):
+            self.ask("forgot", "swamped@example.com")
+        self.assertEqual(len(mail.outbox), 7)

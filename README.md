@@ -5,7 +5,7 @@ cover. On a computer, browse, search and sort them.
 
 - Every user has their own library. Book details are shared, so each ISBN is looked up online only once.
   Books are added by ISBN, scanned or typed. Only admins can change a book or add one that no catalog knows, in
-  `/admin/`.
+  `/admin/`. The ISBNs of such books are in the error log.
 - Details come from Open Library and, with an API key, Google Books. Their complete answers are kept in `Book.api_data`.
 - Scanning adds a book without a question and offers to undo it. To find books with doubtful details, filter by "needs
   check" in `/admin/`.
@@ -13,9 +13,11 @@ cover. On a computer, browse, search and sort them.
   again later and fills the gaps.
 - The page of a book has its ISBN in the address and can be shared: everybody can open it, and add the book after
   logging in. It never tells who else has the book. An ISBN that nobody has added yet is "not found".
-- Everything but the homepage and those pages needs a login. Anybody can create an account with an email address, which
-  is also the login. The link in the email confirms the address and lets the user choose a password. A forgotten
-  password works the same way, so accounts made in `/admin/` need an email address too.
+- Everything but the homepage, the privacy note and those pages needs a login. Anybody can create an account with an
+  email address, which is also the login. The link in the email confirms the address and lets the user choose a
+  password. A forgotten password works the same way, so accounts made in `/admin/` need an email address too. One
+  address gets at most five links a day. Each of the two gunicorn workers counts for itself, and from zero after a
+  restart.
 
 ## Set up
 
@@ -52,6 +54,10 @@ Read from the environment or, on the server, from Oracle Cloud instance metadata
 | `BOOKS_MEDIA_ROOT` | Where covers are kept. Default: `media/` in the checkout. Back it up with the database |
 | `BOOKS_GOOGLE_BOOKS_API_KEY` | Optional. Without it only Open Library is asked |
 | `BOOKS_EMAIL_HOST_USER`, `BOOKS_EMAIL_HOST_PASSWORD` | Mailgun login for `info.mkeda.me`. Local runs print emails instead |
+
+## Later
+
+- A "Delete my account" button. Until then an admin deletes accounts in `/admin/`, which also deletes the library.
 
 ## First deployment
 
